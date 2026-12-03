@@ -70,7 +70,7 @@ function getPort587Transporter(email, appPassword) {
         pass: cleanPass
       },
       pool: true,
-      maxConnections: 6,
+      maxConnections: 5,
       maxMessages: 500,
       socketTimeout: 30000,
       connectionTimeout: 30000
