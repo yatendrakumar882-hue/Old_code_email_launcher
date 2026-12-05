@@ -1,11 +1,14 @@
-// Optional Cloudflare Worker placeholder.
-// This project is deployed as a Vercel Node.js app; this file is not used by Vercel.
-// Do not route mail sending through an unauthenticated worker.
+
 export default {
   async fetch() {
-    return new Response("This app is hosted on Vercel. See vercel.json.", {
-      status: 404,
-      headers: { "content-type": "text/plain; charset=utf-8" }
-    });
+    return new Response(
+      "This app is hosted on Vercel. See vercel.json.",
+      {
+        status: 404,
+        headers: {
+          "content-type": "text/plain; charset=utf-8"
+        }
+      }
+    );
   }
 };
