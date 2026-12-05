@@ -78,7 +78,7 @@ function getPort587Transporter(email, appPassword, forceReset = false) {
     const transporter = nodemailer.createTransport({
       host: 'smtp.gmail.com',
       port: 587,
-      secure: false, // Standard STARTTLS
+      secure: false, // STARTTLS
       auth: {
         user: cleanEmail,
         pass: cleanPass
@@ -227,8 +227,7 @@ function buildMailPayload({
   personalizedBody,
   pastedImage
 }) {
-  const safeSubject =
-    (personalizedSubject || 'Hello').replace(/[\r\n]+/g, ' ');
+  const safeSubject = (personalizedSubject || 'Hello').replace(/[\r\n]+/g, ' ');
 
   const fromHeader = cleanSenderName
     ? `"${cleanSenderName}" <${cleanEmail}>`
@@ -243,10 +242,7 @@ function buildMailPayload({
 
   if (parsedImg) {
     const cid = `pasted-img-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const bodyHtml = isHtml
-      ? personalizedBody
-      : personalizedBody.replace(/\n/g, '<br>');
-
+    const bodyHtml = isHtml ? personalizedBody : personalizedBody.replace(/\n/g, '<br>');
     const combinedHtml = `${bodyHtml}${bodyHtml ? '<br><br>' : ''}<img src="cid:${cid}" alt="Attached image" style="max-width:600px;height:auto;border-radius:6px;" />`;
     const plainText = isHtml ? htmlToPlainText(personalizedBody) : personalizedBody;
 
