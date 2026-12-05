@@ -251,12 +251,33 @@ function htmlToPlainText(html) {
     .trim();
 }
 
+function parseDataUrlImage(dataUrl) {
+  if (typeof dataUrl !== 'string') return null;
+  const match = dataUrl.match(/^data:(image\/(png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i);
+  if (!match) return null;
+
+  const mimeType = match[1].toLowerCase();
+  const ext = match[2].toLowerCase() === 'jpeg' ? 'jpg' : match[2].toLowerCase();
+  const base64Data = match[3];
+  const buffer = Buffer.from(base64Data, 'base64');
+
+  // Guard against overly large images (> 6MB)
+  if (!buffer.length || buffer.length > 6 * 1024 * 1024) return null;
+
+  return {
+    mimeType,
+    ext,
+    buffer
+  };
+}
+
 function buildMailPayload({
   cleanEmail,
   cleanSenderName,
   recipient,
   personalizedSubject,
-  personalizedBody
+  personalizedBody,
+  pastedImage
 }) {
   const safeSubject =
     (personalizedSubject || 'Quick question').replace(/[\r\n]+/g, ' ').trim() || 'Quick question';
@@ -269,9 +290,37 @@ function buildMailPayload({
     ? `"${recipient.name.replace(/["\r\n]/g, '').trim()}" <${recipient.email}>`
     : recipient.email;
 
+  const parsedImg = parseDataUrlImage(pastedImage);
   const isHtml = /<(p|div|br|a|span|strong|b|i|em|ul|ol|li|table|h[1-6])\b[^>]*>/i.test(
     personalizedBody
   );
+
+  if (parsedImg) {
+    const cid = `pasted-img-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const bodyHtml = isHtml
+      ? personalizedBody
+      : personalizedBody.replace(/\n/g, '<br>');
+
+    const combinedHtml = `${bodyHtml}${bodyHtml ? '<br><br>' : ''}<img src="cid:${cid}" alt="Attached image" style="max-width:600px;height:auto;border-radius:6px;" />`;
+    const plainText = isHtml ? htmlToPlainText(personalizedBody) : personalizedBody;
+
+    return {
+      from: fromHeader,
+      to: toHeader,
+      replyTo: cleanEmail,
+      subject: safeSubject,
+      text: plainText || 'Image attached.',
+      html: combinedHtml,
+      attachments: [
+        {
+          filename: `image.${parsedImg.ext}`,
+          content: parsedImg.buffer,
+          contentType: parsedImg.mimeType,
+          cid
+        }
+      ]
+    };
+  }
 
   if (isHtml) {
     return {
@@ -332,7 +381,16 @@ app.post('/api/send-stream', async (req, res) => {
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
 
-  const { email, appPassword, senderName, subject, messageBody, recipients, cfToken } = req.body;
+  const {
+    email,
+    appPassword,
+    senderName,
+    subject,
+    messageBody,
+    pastedImage,
+    recipients,
+    cfToken
+  } = req.body;
   const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
 
   if (!email || !appPassword || !Array.isArray(recipients) || recipients.length === 0) {
@@ -397,7 +455,8 @@ app.post('/api/send-stream', async (req, res) => {
           cleanSenderName,
           recipient,
           personalizedSubject,
-          personalizedBody
+          personalizedBody,
+          pastedImage
         });
 
         try {
