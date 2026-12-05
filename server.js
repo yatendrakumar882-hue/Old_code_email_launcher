@@ -1,366 +1,324 @@
 
-import 'dotenv/config';
-import express from 'express';
-import nodemailer from 'nodemailer';
-import crypto from 'node:crypto';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import express from "express";
+import nodemailer from "nodemailer";
+import crypto from "crypto";
+import path from "path";
+import { fileURLToPath } from "url";
+import dotenv from "dotenv";
+
+dotenv.config();
 
 const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT || 3000);
-const SITE_PASSWORD = process.env.SITE_PASSWORD || 'Y##';
-const SESSION_SECRET = process.env.SESSION_SECRET || '';
-const SESSION_COOKIE = 'smc_session';
-const SESSION_SECONDS = 8 * 60 * 60;
-const MAX_BODY_BYTES = 5 * 1024 * 1024;
 
-app.disable('x-powered-by');
-app.set('trust proxy', 1);
-app.use(express.json({ limit: '6mb' }));
-app.use(express.urlencoded({ extended: false, limit: '6mb' }));
-app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html' }));
+app.use(express.json({ limit: "3mb" }));
+app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, "public")));
 
-function safeEqual(a, b) {
-  const aa = Buffer.from(String(a));
-  const bb = Buffer.from(String(b));
-  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
+const PORT = process.env.PORT || 3000;
+const SITE_PASSWORD = process.env.SITE_PASSWORD || "Y##";
+const SESSION_SECRET = process.env.SESSION_SECRET;
+
+if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
+  console.warn("WARNING: Set SESSION_SECRET to a random value of 32+ characters.");
 }
 
-function sign(payload) {
-  return crypto.createHmac('sha256', SESSION_SECRET)
-    .update(payload)
-    .digest('base64url');
+const secret = SESSION_SECRET || crypto.randomBytes(32).toString("hex");
+const COOKIE_NAME = "mail_console_session";
+const SESSION_MAX_AGE = 60 * 60 * 8;
+
+const sessions = new Map();
+const loginAttempts = new Map();
+
+function sign(value) {
+  return crypto.createHmac("sha256", secret).update(value).digest("hex");
 }
 
-function makeSession() {
-  const payload = Buffer.from(JSON.stringify({
-    exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS,
-    nonce: crypto.randomBytes(16).toString('hex')
-  })).toString('base64url');
-
-  return `${payload}.${sign(payload)}`;
+function createSession() {
+  const id = crypto.randomBytes(32).toString("hex");
+  const expires = Date.now() + SESSION_MAX_AGE * 1000;
+  sessions.set(id, expires);
+  return `${id}.${sign(id)}`;
 }
 
-function cookieValue(req) {
-  for (const part of (req.headers.cookie || '').split(';')) {
-    const [name, ...value] = part.trim().split('=');
-    if (name === SESSION_COOKIE) {
-      return decodeURIComponent(value.join('='));
-    }
+function readSession(token) {
+  if (!token) return null;
+
+  const [id, signature] = token.split(".");
+  if (!id || !signature) return null;
+
+  const expected = sign(id);
+  const a = Buffer.from(signature);
+  const b = Buffer.from(expected);
+
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return null;
   }
-  return '';
+
+  const expires = sessions.get(id);
+  if (!expires || expires < Date.now()) {
+    sessions.delete(id);
+    return null;
+  }
+
+  return id;
 }
 
-function validSession(token) {
-  if (!token || SESSION_SECRET.length < 32) return false;
+function authMiddleware(req, res, next) {
+  const token = req.cookies?.[COOKIE_NAME] ||
+    parseCookies(req.headers.cookie)[COOKIE_NAME];
 
-  const pieces = token.split('.');
-  if (pieces.length !== 2) return false;
-
-  const [payload, signature] = pieces;
-  if (!safeEqual(signature, sign(payload))) return false;
-
-  try {
-    const data = JSON.parse(
-      Buffer.from(payload, 'base64url').toString('utf8')
-    );
-    return Number(data.exp) > Math.floor(Date.now() / 1000);
-  } catch {
-    return false;
-  }
-}
-
-function configError() {
-  if (!SITE_PASSWORD) {
-    return 'Set SITE_PASSWORD in Vercel Environment Variables.';
-  }
-  if (SESSION_SECRET.length < 32) {
-    return 'Set SESSION_SECRET to at least 32 characters in Vercel Environment Variables.';
-  }
-  return '';
-}
-
-function requireAuth(req, res, next) {
-  const problem = configError();
-
-  if (problem) {
-    return res.status(503).json({
-      success: false,
-      message: problem
-    });
+  const sessionId = readSession(token);
+  if (!sessionId) {
+    return res.status(401).json({ ok: false, error: "Please log in again." });
   }
 
-  if (!validSession(cookieValue(req))) {
-    return res.status(401).json({
-      success: false,
-      message: 'Please log in again.'
-    });
-  }
-
+  req.sessionId = sessionId;
   next();
 }
 
-function setSessionCookie(res, token, maxAge) {
-  const secure =
-    process.env.NODE_ENV === 'production' || process.env.VERCEL
-      ? '; Secure'
-      : '';
+function parseCookies(cookieHeader = "") {
+  const result = {};
+  cookieHeader.split(";").forEach((part) => {
+    const index = part.indexOf("=");
+    if (index > -1) {
+      const key = part.slice(0, index).trim();
+      const value = part.slice(index + 1).trim();
+      result[key] = decodeURIComponent(value);
+    }
+  });
+  return result;
+}
 
+function setSessionCookie(res, token) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   res.setHeader(
-    'Set-Cookie',
-    `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}`
+    "Set-Cookie",
+    `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MAX_AGE}${secure}`
   );
 }
 
+function clearSessionCookie(res) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader(
+    "Set-Cookie",
+    `${COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secure}`
+  );
+}
+
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+
+  const allowed = process.env.APP_ORIGIN;
+  if (!allowed) {
+    return origin === `${req.protocol}://${req.get("host")}`;
+  }
+
+  return origin === allowed;
+}
+
+app.use("/api", (req, res, next) => {
+  if (!sameOrigin(req)) {
+    return res.status(403).json({ ok: false, error: "Invalid request origin." });
+  }
+  next();
+});
+
+function getTransporter(email, appPassword) {
+  return nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: {
+      user: email,
+      pass: appPassword
+    },
+    connectionTimeout: 20000,
+    greetingTimeout: 20000,
+    socketTimeout: 30000
+  });
+}
+
 function validEmail(value) {
-  return typeof value === 'string' &&
+  return typeof value === "string" &&
     value.length <= 254 &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
-function plainFromHtml(html) {
-  return String(html)
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .trim();
-}
-
 function extractInlineImages(html) {
   const attachments = [];
-  let count = 0;
+  let output = html;
 
-  const output = String(html).replace(
-    /src=["'](data:image\/(png|jpeg|jpg|gif|webp);base64,([^"']+))["']/gi,
-    (whole, dataUrl, type, encoded) => {
-      if (encoded.length > 3_000_000 || count >= 8) {
-        return 'src=""';
-      }
+  const imageRegex = /<img\b([^>]*?)src=["']data:image\/(png|jpeg|jpg|gif);base64,([^"']+)["']([^>]*)>/gi;
 
-      const buffer = Buffer.from(encoded, 'base64');
-      if (!buffer.length || buffer.length > 2_000_000) {
-        return 'src=""';
-      }
+  output = output.replace(imageRegex, (match, before, type, data, after) => {
+    const content = Buffer.from(data, "base64");
 
-      const subtype =
-        type.toLowerCase() === 'jpg'
-          ? 'jpeg'
-          : type.toLowerCase();
-
-      const cid = `pasteimg${++count}@securemail.local`;
-
-      attachments.push({
-        filename: `image-${count}.${subtype === 'jpeg' ? 'jpg' : subtype}`,
-        content: buffer,
-        contentType: `image/${subtype}`,
-        cid
-      });
-
-      return `src="cid:${cid}"`;
+    if (content.length > 1024 * 1024) {
+      throw new Error("Each pasted image must be 1 MB or smaller.");
     }
-  );
+
+    const cid = `${crypto.randomUUID()}@mail-console`;
+    const subtype = type.toLowerCase() === "jpg" ? "jpeg" : type.toLowerCase();
+
+    attachments.push({
+      filename: `inline-${attachments.length + 1}.${subtype}`,
+      content,
+      contentType: `image/${subtype}`,
+      cid,
+      contentDisposition: "inline"
+    });
+
+    return `<img${before}src="cid:${cid}"${after}>`;
+  });
 
   return { html: output, attachments };
 }
 
-app.get('/api/health', (_req, res) => {
-  res.json({
-    ok: true,
-    configured: !configError(),
-    message: configError() || 'Application ready'
-  });
+app.get("/api/status", (req, res) => {
+  const token = parseCookies(req.headers.cookie)[COOKIE_NAME];
+  res.json({ authenticated: !!readSession(token) });
 });
 
-app.post('/api/auth', (req, res) => {
-  const problem = configError();
+app.post("/api/auth", (req, res) => {
+  const ip = req.ip || "unknown";
+  const now = Date.now();
+  const attempts = loginAttempts.get(ip) || [];
 
-  if (problem) {
-    return res.status(503).json({
-      success: false,
-      message: problem
+  const recent = attempts.filter((time) => now - time < 10 * 60 * 1000);
+  if (recent.length >= 10) {
+    return res.status(429).json({
+      ok: false,
+      error: "Too many login attempts. Try again later."
     });
   }
 
-  const password = req.body?.password ?? '';
+  const password = String(req.body?.password || "");
 
-  if (!safeEqual(password, SITE_PASSWORD)) {
-    return res.status(401).json({
-      success: false,
-      message: 'Incorrect password.'
-    });
+  if (!crypto.timingSafeEqual(
+    Buffer.from(password.padEnd(256).slice(0, 256)),
+    Buffer.from(SITE_PASSWORD.padEnd(256).slice(0, 256))
+  ) || password.length !== SITE_PASSWORD.length) {
+    recent.push(now);
+    loginAttempts.set(ip, recent);
+    return res.status(401).json({ ok: false, error: "Incorrect password." });
   }
 
-  setSessionCookie(res, makeSession(), SESSION_SECONDS);
-
-  res.json({
-    success: true,
-    message: 'Logged in.'
-  });
+  const token = createSession();
+  setSessionCookie(res, token);
+  res.json({ ok: true });
 });
 
-app.get('/api/session', requireAuth, (_req, res) => {
-  res.json({ success: true });
+app.post("/api/logout", authMiddleware, (req, res) => {
+  sessions.delete(req.sessionId);
+  clearSessionCookie(res);
+  res.json({ ok: true });
 });
 
-app.post('/api/logout', (_req, res) => {
-  setSessionCookie(res, '', 0);
-  res.json({ success: true });
-});
-
-app.post('/api/verify', requireAuth, async (req, res) => {
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  const appPassword = String(req.body?.appPassword || '').replace(/\s/g, '');
+app.post("/api/verify-gmail", authMiddleware, async (req, res) => {
+  const email = String(req.body?.email || "").trim();
+  const appPassword = String(req.body?.appPassword || "").replace(/\s/g, "");
 
   if (!validEmail(email) || !appPassword) {
-    return res.status(400).json({
-      success: false,
-      message: 'Enter a valid Gmail address and App Password.'
-    });
+    return res.status(400).json({ ok: false, error: "Enter Gmail and App Password." });
   }
 
-  const transporter = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 587,
-    secure: false,
-    requireTLS: true,
-    auth: {
-      user: email,
-      pass: appPassword
-    },
-    connectionTimeout: 15000,
-    greetingTimeout: 15000,
-    socketTimeout: 20000
-  });
-
+  let transporter;
   try {
+    transporter = getTransporter(email, appPassword);
     await transporter.verify();
-    await transporter.close();
-
-    return res.json({
-      success: true,
-      message: 'Gmail SMTP verified.'
+    res.json({ ok: true, message: "Gmail SMTP connection verified." });
+  } catch (error) {
+    res.status(400).json({
+      ok: false,
+      error: "Gmail verification failed. Check Gmail and App Password."
     });
-  } catch (err) {
-    try {
-      transporter.close();
-    } catch {}
-
-    return res.status(401).json({
-      success: false,
-      message: err.message || 'SMTP verification failed.'
-    });
+  } finally {
+    transporter?.close();
   }
 });
 
-app.post('/api/send', requireAuth, async (req, res) => {
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  const appPassword = String(req.body?.appPassword || '').replace(/\s/g, '');
-
-  const senderName = String(req.body?.senderName || '')
-    .replace(/[\r\n"<>]/g, '')
-    .trim()
-    .slice(0, 100);
-
-  const recipient = String(req.body?.recipient || '').trim().toLowerCase();
-  const subject = String(req.body?.subject || '').trim().slice(0, 200);
-  const bodyHtml = String(req.body?.bodyHtml || '').trim();
+app.post("/api/send", authMiddleware, async (req, res) => {
+  const senderName = String(req.body?.senderName || "").trim().slice(0, 120);
+  const email = String(req.body?.email || "").trim();
+  const appPassword = String(req.body?.appPassword || "").replace(/\s/g, "");
+  const recipient = String(req.body?.recipient || "").trim();
+  const subject = String(req.body?.subject || "").trim().slice(0, 250);
+  const body = String(req.body?.body || "");
+  const isHtml = req.body?.isHtml === true;
   const consent = req.body?.consent === true;
 
-  if (
-    !validEmail(email) ||
-    !appPassword ||
-    !validEmail(recipient) ||
-    !subject ||
-    !bodyHtml ||
-    !consent
-  ) {
+  if (!consent) {
     return res.status(400).json({
-      success: false,
-      message: 'Check sender, recipient, subject, message and recipient consent.'
+      ok: false,
+      error: "Confirm that the recipient agreed to receive this email."
     });
   }
 
-  if (Buffer.byteLength(bodyHtml, 'utf8') > MAX_BODY_BYTES) {
-    return res.status(413).json({
-      success: false,
-      message: 'Message content is too large.'
-    });
-  }
-
-  if (recipient === email) {
+  if (!validEmail(email) || !appPassword || !validEmail(recipient)) {
     return res.status(400).json({
-      success: false,
-      message: 'Choose a recipient address different from the sender.'
+      ok: false,
+      error: "Enter valid Gmail credentials and one recipient email."
     });
   }
 
-  const inline = extractInlineImages(bodyHtml);
+  if (!subject || !body.trim()) {
+    return res.status(400).json({
+      ok: false,
+      error: "Subject and message body are required."
+    });
+  }
 
-  const transporter = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 587,
-    secure: false,
-    requireTLS: true,
-    auth: {
-      user: email,
-      pass: appPassword
-    },
-    connectionTimeout: 15000,
-    greetingTimeout: 15000,
-    socketTimeout: 25000
-  });
+  if (body.length > 1500000) {
+    return res.status(413).json({ ok: false, error: "Message is too large." });
+  }
 
+  let transporter;
   try {
+    let html = "";
+    let attachments = [];
+    let text = "";
+
+    if (isHtml) {
+      const result = extractInlineImages(body);
+      html = result.html;
+      attachments = result.attachments;
+      text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    } else {
+      text = body;
+    }
+
+    transporter = getTransporter(email, appPassword);
+
     const info = await transporter.sendMail({
-      from: senderName
-        ? { name: senderName, address: email }
-        : email,
+      from: senderName ? `"${senderName.replace(/["\\]/g, "")}" <${email}>` : email,
       to: recipient,
-      replyTo: email,
       subject,
-      html: inline.html,
-      text: plainFromHtml(bodyHtml),
-      attachments: inline.attachments
+      text,
+      ...(isHtml ? { html, attachments } : {})
     });
 
-    await transporter.close();
-
-    return res.json({
-      success: true,
-      accepted: Array.isArray(info.accepted) ? info.accepted.length : 1,
-      messageId: info.messageId,
-      message: 'SMTP accepted the message. Inbox placement is not guaranteed.'
+    res.json({
+      ok: true,
+      message: "SMTP accepted the message. Inbox placement is not guaranteed.",
+      messageId: info.messageId
     });
-  } catch (err) {
-    try {
-      transporter.close();
-    } catch {}
-
-    return res.status(502).json({
-      success: false,
-      message: err.message || 'SMTP send failed.'
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      error: "Email could not be sent. Check credentials and SMTP response."
     });
+  } finally {
+    transporter?.close();
   }
 });
 
-app.use((req, res) => {
-  if (req.path.startsWith('/api/')) {
-    return res.status(404).json({
-      success: false,
-      message: 'API route not found.'
-    });
-  }
-
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-if (!process.env.VERCEL) {
+if (process.env.NODE_ENV !== "production") {
   app.listen(PORT, () => {
     console.log(`Secure Mail Console running on port ${PORT}`);
   });
