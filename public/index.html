@@ -1,286 +1,145 @@
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Secure Mail Console</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-
-  <!-- LOGIN -->
-  <section id="loginView" class="login-wrap">
-    <form id="loginForm" class="login-card">
-      <div class="lock-icon">🔒</div>
-      <p class="eyebrow">MAIL OPERATIONS</p>
+  <section id="loginView" class="login-page">
+    <div class="login-card">
+      <div class="eyebrow">MAIL OPERATIONS</div>
       <h1>Secure Mail Console</h1>
-      <p class="muted">Enter your password to continue.</p>
-
-      <label for="loginPassword">Password</label>
-      <input
-        id="loginPassword"
-        type="password"
-        autocomplete="current-password"
-        required
-      >
-
-      <button class="primary full" type="submit">Log in</button>
-      <p id="loginMessage" class="status"></p>
-    </form>
+      <p>Enter your password to continue.</p>
+      <form id="loginForm">
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit">Log in</button>
+        <p id="loginMessage" class="message"></p>
+      </form>
+    </div>
   </section>
 
-  <!-- APPLICATION -->
-  <div id="appView" class="hidden">
-
+  <div id="appView" hidden>
     <header class="topbar">
-      <div class="brand">
-        <span class="eyebrow">MAIL OPERATIONS</span>
-        <strong>Secure Mail Console</strong>
+      <div class="topbar-inner">
+        <div>
+          <div class="eyebrow">MAIL OPERATIONS</div>
+          <h1>Secure Mail Console</h1>
+        </div>
+        <button id="logoutBtn" class="light-button">Log out</button>
       </div>
-
-      <button id="logoutBtn" class="secondary">Log out</button>
     </header>
 
-    <main class="layout">
-
-      <!-- COMPOSE -->
-      <section class="panel composer">
-
-        <div class="panel-heading">
+    <main class="dashboard">
+      <section class="card compose-card">
+        <div class="card-heading">
           <div>
-            <span class="eyebrow">MESSAGE BUILDER</span>
+            <div class="eyebrow">MESSAGE BUILDER</div>
             <h2>Compose email</h2>
           </div>
           <span class="pill">Gmail SMTP</span>
         </div>
 
-        <div class="field-grid">
-
-          <div class="field">
-            <label for="senderName">Sender name</label>
-            <input
-              id="senderName"
-              placeholder="Your name or business"
-              maxlength="100"
-            >
-          </div>
-
-          <div class="field">
-            <label for="gmail">Your Gmail</label>
-            <input
-              id="gmail"
-              type="email"
-              placeholder="you@gmail.com"
-              autocomplete="username"
-            >
-          </div>
-
-          <div class="field">
-            <label for="appPassword">Gmail App Password</label>
-            <input
-              id="appPassword"
-              type="password"
-              placeholder="Gmail App Password"
-              autocomplete="off"
-            >
-          </div>
-
-          <div class="field">
-            <label for="subject">Email subject</label>
-            <input
-              id="subject"
-              placeholder="Email subject"
-              maxlength="200"
-            >
-          </div>
-
-        </div>
-
-        <!-- MESSAGE EDITOR -->
-        <div class="editor-heading">
-          <label for="messageEditor">Message body</label>
-
-          <div class="toggle">
-            <button type="button" id="plainMode" class="active">
-              Rich text
-            </button>
-          </div>
-        </div>
-
-        <div
-          id="messageEditor"
-          class="editor"
-          contenteditable="true"
-          role="textbox"
-          aria-label="Message body"
-          data-placeholder="Write your message here..."
-          spellcheck="true"
-        ></div>
-
-        <!-- IMAGE TOOLS -->
-        <div class="image-tools">
-
-          <label class="secondary file-button">
-            Add image
-            <input
-              id="imagePicker"
-              type="file"
-              accept="image/png,image/jpeg,image/gif,image/webp"
-              hidden
-            >
+        <div class="form-grid">
+          <label>Sender name
+            <input id="senderName" placeholder="Your name or business" maxlength="120">
           </label>
-
-          <label for="imageWidth">Selected image width</label>
-
-          <input
-            id="imageWidth"
-            type="range"
-            min="50"
-            max="700"
-            value="250"
-          >
-
-          <span id="widthValue">250 px</span>
+          <label>Your Gmail
+            <input id="gmail" type="email" placeholder="you@gmail.com" autocomplete="email">
+          </label>
+          <label>Gmail App Password
+            <input id="appPassword" type="password" placeholder="Gmail App Password" autocomplete="off">
+          </label>
+          <label>Email subject
+            <input id="subject" placeholder="Email subject" maxlength="250">
+          </label>
         </div>
 
+        <div class="body-heading">
+          <label for="messageEditor">Message body</label>
+          <button id="richToggle" class="small-button" type="button">Rich text</button>
+        </div>
+
+        <div id="messageEditor" class="editor" contenteditable="true"
+             data-placeholder="Write your message here..."></div>
+
+        <div class="image-tools">
+          <label class="light-button file-button">
+            Add image
+            <input id="imageFile" type="file" accept="image/png,image/jpeg,image/gif" hidden>
+          </label>
+          <label class="width-control">
+            Selected image width
+            <input id="imageWidth" type="range" min="50" max="700" value="250">
+            <span id="imageWidthLabel">250 px</span>
+          </label>
+        </div>
         <p class="help">
-          Paste a PNG or JPG image into the message editor,
-          or use Add image. Click the image to select it
-          and adjust its width. Images are embedded in the email.
+          Paste a PNG or JPG image into the message, or use Add image.
+          Click an image to select it and adjust its width. Images are embedded inline.
         </p>
 
-        <!-- CONSENT -->
-        <label class="consent">
+        <label class="consent-row">
           <input id="consent" type="checkbox">
-          <span>
-            I confirm this recipient has agreed to receive this email.
-          </span>
+          <span>I confirm this recipient has agreed to receive this email.</span>
         </label>
+        <p class="help">Send only to people who explicitly agreed to receive your messages.</p>
 
-        <p class="help">
-          Send only to people who explicitly agreed to receive your messages.
-        </p>
-
-        <!-- ACTIONS -->
-        <div class="actions">
-          <button id="sendBtn" class="primary" type="button">
-            ➤ Send email
-          </button>
-
-          <button id="stopBtn" class="secondary" type="button" disabled>
-            Stop
-          </button>
-
-          <button id="verifyBtn" class="secondary" type="button">
-            Verify Gmail
-          </button>
-
-          <button id="clearBtn" class="secondary" type="button">
-            Clear
-          </button>
+        <div class="button-row">
+          <button id="sendBtn" class="primary" type="button">➤ Send email</button>
+          <button id="stopBtn" class="light-button" type="button" disabled>Stop</button>
+          <button id="verifyBtn" class="light-button" type="button">Verify Gmail</button>
         </div>
-
-        <div id="sendMessage" class="status">
-          Ready to send.
-        </div>
-
+        <button id="clearBtn" class="light-button clear-button" type="button">Clear</button>
+        <div id="composeMessage" class="status-message">Ready to send.</div>
       </section>
 
-      <!-- RIGHT COLUMN -->
-      <aside class="side-column">
-
-        <!-- RECIPIENT CARD -->
-        <section class="panel">
-
-          <div class="panel-heading">
+      <aside class="right-column">
+        <section class="card recipient-card">
+          <div class="card-heading">
             <div>
-              <span class="eyebrow">RECIPIENT</span>
+              <div class="eyebrow">RECIPIENT</div>
               <h2>Recipient email</h2>
             </div>
-
-            <span class="pill">One email</span>
+            <span class="pill">One email per send</span>
           </div>
-
-          <p class="help">
-            Enter one email address belonging to a person
-            who agreed to receive this message.
-          </p>
-
-          <div class="field recipient-field">
-            <label for="recipient">Recipient email</label>
-
-            <textarea
-              id="recipient"
-              class="recipient-textarea"
-              rows="8"
-              placeholder="recipient@example.com"
-              autocomplete="email"
-              spellcheck="false"
-            ></textarea>
-          </div>
-
-          <div id="recipientPreview" class="preview">
-            Recipient address will appear here.
-          </div>
-
+          <p class="help">Enter one email address belonging to a person who agreed to receive this message.</p>
+          <label for="recipient">Recipient email</label>
+          <textarea id="recipient" rows="7" placeholder="recipient@example.com"></textarea>
+          <div id="recipientPreview" class="recipient-preview">Recipient address will appear here.</div>
         </section>
 
-        <!-- PROGRESS CARD -->
-        <section class="panel">
-
-          <div class="panel-heading">
+        <section class="card progress-card">
+          <div class="card-heading">
             <div>
-              <span class="eyebrow">LIVE STATUS</span>
+              <div class="eyebrow">LIVE STATUS</div>
               <h2>Progress monitor</h2>
             </div>
-
             <span id="statusPill" class="pill">Ready</span>
           </div>
 
-          <div class="stats">
-
-            <div class="stat">
-              <span>ATTEMPTED</span>
-              <strong id="attempted">0</strong>
-            </div>
-
-            <div class="stat">
-              <span>SMTP ACCEPTED</span>
-              <strong class="green" id="accepted">0</strong>
-            </div>
-
-            <div class="stat">
-              <span>FAILED</span>
-              <strong class="red" id="failed">0</strong>
-            </div>
-
-            <div class="stat">
-              <span>REMAINING</span>
-              <strong id="remaining">0</strong>
-            </div>
-
+          <div class="stats-grid">
+            <div class="stat"><span>ATTEMPTED</span><strong id="attempted">0</strong></div>
+            <div class="stat"><span>SMTP ACCEPTED</span><strong class="green" id="accepted">0</strong></div>
+            <div class="stat"><span>FAILED</span><strong class="red" id="failed">0</strong></div>
+            <div class="stat"><span>REMAINING</span><strong id="remaining">0</strong></div>
           </div>
 
-          <div class="progress">
-            <span id="progressBar"></span>
-          </div>
+          <div class="progress-track"><div id="progressBar"></div></div>
 
           <h3>Individual email status</h3>
-
-          <div id="detailStatus" class="detail">
+          <div id="individualStatus" class="individual-status">
             Individual recipient results will appear here.
           </div>
-
           <p class="notice">
             SMTP accepted means Gmail accepted the message for processing.
             It does not guarantee Inbox or Primary placement.
           </p>
-
         </section>
-
       </aside>
-
     </main>
   </div>
 
