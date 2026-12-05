@@ -44,7 +44,7 @@
 
     <main class="layout">
 
-      <!-- LEFT COLUMN: COMPOSE -->
+      <!-- COMPOSE -->
       <section class="panel composer">
 
         <div class="panel-heading">
@@ -97,6 +97,7 @@
 
         </div>
 
+        <!-- MESSAGE EDITOR -->
         <div class="editor-heading">
           <label for="messageEditor">Message body</label>
 
@@ -144,11 +145,12 @@
         </div>
 
         <p class="help">
-          Paste a copied PNG or JPG directly into the message.
-          Click the image to select it and adjust its width.
-          Images are embedded in the email.
+          Paste a PNG or JPG image into the message editor,
+          or use Add image. Click the image to select it
+          and adjust its width. Images are embedded in the email.
         </p>
 
+        <!-- CONSENT -->
         <label class="consent">
           <input id="consent" type="checkbox">
           <span>
@@ -162,19 +164,19 @@
 
         <!-- ACTIONS -->
         <div class="actions">
-          <button id="sendBtn" class="primary">
+          <button id="sendBtn" class="primary" type="button">
             ➤ Send email
           </button>
 
-          <button id="stopBtn" class="secondary" disabled>
+          <button id="stopBtn" class="secondary" type="button" disabled>
             Stop
           </button>
 
-          <button id="verifyBtn" class="secondary">
+          <button id="verifyBtn" class="secondary" type="button">
             Verify Gmail
           </button>
 
-          <button id="clearBtn" class="secondary">
+          <button id="clearBtn" class="secondary" type="button">
             Clear
           </button>
         </div>
@@ -201,18 +203,21 @@
           </div>
 
           <p class="help">
-            Enter the email address of the person who agreed to receive
-            this message.
+            Enter one email address belonging to a person
+            who agreed to receive this message.
           </p>
 
           <div class="field recipient-field">
             <label for="recipient">Recipient email</label>
-            <input
+
+            <textarea
               id="recipient"
-              type="email"
+              class="recipient-textarea"
+              rows="8"
               placeholder="recipient@example.com"
               autocomplete="email"
-            >
+              spellcheck="false"
+            ></textarea>
           </div>
 
           <div id="recipientPreview" class="preview">
