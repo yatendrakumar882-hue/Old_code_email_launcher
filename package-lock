@@ -1,18 +1,5 @@
+Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue
+Remove-Item package-lock.json -ErrorAction SilentlyContinue
+Remove-Item package-lock -ErrorAction SilentlyContinue
 
-{
-  "name": "secure-mail-console",
-  "version": "1.0.0",
-  "lockfileVersion": 3,
-  "requires": true,
-  "packages": {
-    "": {
-      "name": "secure-mail-console",
-      "version": "1.0.0",
-      "dependencies": {
-        "dotenv": "^16.4.7",
-        "express": "^4.21.2",
-        "nodemailer": "^6.10.0"
-      }
-    }
-  }
-}
+npm install
