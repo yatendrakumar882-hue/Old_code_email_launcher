@@ -78,7 +78,7 @@ function getPort587Transporter(email, appPassword, forceReset = false) {
     const transporter = nodemailer.createTransport({
       host: 'smtp.gmail.com',
       port: 587,
-      secure: false, // STARTTLS
+      secure: false, // Standard STARTTLS
       auth: {
         user: cleanEmail,
         pass: cleanPass
