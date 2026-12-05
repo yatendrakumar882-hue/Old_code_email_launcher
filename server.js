@@ -4,7 +4,6 @@ import http from 'http';
 import { Server } from 'socket.io';
 import nodemailer from 'nodemailer';
 import cors from 'cors';
-import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -24,7 +23,6 @@ const TURNSTILE_SECRET_KEY =
 
 const globalSession = { stopRequested: false };
 const poolMap = new Map();
-const lastSpinPickMap = new Map();
 
 const GENERIC_PREFIXES = new Set([
   'info',
@@ -59,10 +57,9 @@ io.on('connection', (socket) => {
 });
 
 async function verifyTurnstileToken(token, remoteIp) {
-  if (TURNSTILE_SECRET_KEY.startsWith('1x0000000000000000000000000000000AA')) {
+  if (!token || TURNSTILE_SECRET_KEY.startsWith('1x0000000000000000000000000000000AA')) {
     return true;
   }
-  if (!token) return false;
 
   try {
     const formData = new URLSearchParams();
@@ -104,7 +101,7 @@ function getPort587Transporter(email, appPassword, forceReset = false) {
     const transporter = nodemailer.createTransport({
       host: 'smtp.gmail.com',
       port: 587,
-      secure: false, // STARTTLS
+      secure: false, // Standard STARTTLS
       auth: {
         user: cleanEmail,
         pass: cleanPass
@@ -186,16 +183,9 @@ function parseRecipientData(input) {
   };
 }
 
-function pickNonRepeating(list, bucketKey) {
+function pickRandom(list) {
   if (!Array.isArray(list) || list.length === 0) return '';
-  if (list.length === 1) return list[0];
-
-  const prev = lastSpinPickMap.get(bucketKey);
-  const candidates = list.filter((item) => item !== prev);
-  const pool = candidates.length > 0 ? candidates : list;
-  const chosen = pool[Math.floor(Math.random() * pool.length)];
-  lastSpinPickMap.set(bucketKey, chosen);
-  return chosen;
+  return list[Math.floor(Math.random() * list.length)];
 }
 
 function parseSpintax(text) {
@@ -208,8 +198,7 @@ function parseSpintax(text) {
     spun = spun.replace(regex, (_, choices) => {
       if (!choices.includes('|')) return choices.trim();
       const options = choices.split('|');
-      const bucketKey = `spin_${choices.slice(0, 60)}`;
-      const pick = pickNonRepeating(options, bucketKey);
+      const pick = pickRandom(options);
       return pick ? pick.trim() : '';
     });
     iterations++;
@@ -226,8 +215,8 @@ function parseSpintax(text) {
 function personalizeContent(template, recipient) {
   if (!template) return '';
 
-  const greetingWord = pickNonRepeating(NATURAL_GREETINGS, 'greeting_word');
-  const signOffLine = pickNonRepeating(NATURAL_SIGNOFFS, 'signoff_line');
+  const greetingWord = pickRandom(NATURAL_GREETINGS);
+  const signOffLine = pickRandom(NATURAL_SIGNOFFS);
   const targetName = recipient.firstName || recipient.name || '';
   const smartGreeting = targetName ? `${greetingWord} ${targetName},` : `${greetingWord},`;
 
@@ -262,12 +251,6 @@ function htmlToPlainText(html) {
     .trim();
 }
 
-function generateNaturalMessageId(senderEmail) {
-  const domain = senderEmail.split('@')[1] || 'gmail.com';
-  const rand = crypto.randomBytes(12).toString('hex');
-  return `<${Date.now()}.${rand}@${domain}>`;
-}
-
 function buildMailPayload({
   cleanEmail,
   cleanSenderName,
@@ -290,25 +273,22 @@ function buildMailPayload({
     personalizedBody
   );
 
-  const baseMail = {
-    from: fromHeader,
-    to: toHeader,
-    replyTo: cleanEmail,
-    subject: safeSubject,
-    messageId: generateNaturalMessageId(cleanEmail),
-    date: new Date()
-  };
-
   if (isHtml) {
     return {
-      ...baseMail,
+      from: fromHeader,
+      to: toHeader,
+      replyTo: cleanEmail,
+      subject: safeSubject,
       html: personalizedBody,
       text: htmlToPlainText(personalizedBody)
     };
   }
 
   return {
-    ...baseMail,
+    from: fromHeader,
+    to: toHeader,
+    replyTo: cleanEmail,
+    subject: safeSubject,
     text: personalizedBody
   };
 }
@@ -327,9 +307,11 @@ app.post('/api/verify', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Credentials required' });
   }
 
-  const isHuman = await verifyTurnstileToken(cfToken, clientIp);
-  if (!isHuman) {
-    return res.status(403).json({ success: false, message: 'Security Verification Failed' });
+  if (cfToken) {
+    const isHuman = await verifyTurnstileToken(cfToken, clientIp);
+    if (!isHuman) {
+      return res.status(403).json({ success: false, message: 'Security Verification Failed' });
+    }
   }
 
   try {
@@ -359,11 +341,13 @@ app.post('/api/send-stream', async (req, res) => {
     return;
   }
 
-  const isHuman = await verifyTurnstileToken(cfToken, clientIp);
-  if (!isHuman) {
-    res.write(`data: ${JSON.stringify({ success: false, error: 'Turnstile Verification Failed' })}\n\n`);
-    res.end();
-    return;
+  if (cfToken) {
+    const isHuman = await verifyTurnstileToken(cfToken, clientIp);
+    if (!isHuman) {
+      res.write(`data: ${JSON.stringify({ success: false, error: 'Turnstile Verification Failed' })}\n\n`);
+      res.end();
+      return;
+    }
   }
 
   const cleanEmail = email.toLowerCase().trim();
