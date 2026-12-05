@@ -1,29 +1,49 @@
-Secure Mail Console
-A Node.js + Express email composer for authorized, one-recipient-at-a-time email. The message editor supports pasted images and image resizing; images are embedded in the outgoing HTML message.
-Repository files
-`server.js` — Express API, login/session protection, SMTP verify and send routes
-`public/index.html` — login and dashboard markup
-`public/script.js` — frontend behavior, image paste and send flow
-`public/style.css` — responsive dashboard styling
-`package.json` and `package-lock.json` — Node dependencies
-`vercel.json` — Vercel routing
-`.gitignore` — ignored local files
-`replit` — optional Replit run configuration
-`worker` and `wrangler` — optional Cloudflare placeholder files; not used by Vercel
-Deploy to Vercel
-Commit these files to the repository with the exact paths shown above.
-In Vercel → Project → Settings → Environment Variables, set:
-`SITE_PASSWORD` — your chosen login password
-`SESSION_SECRET` — a random secret of at least 32 characters
+
+# Secure Mail Console
+
+Express + Nodemailer application for sending individual emails to recipients
+who have agreed to receive them.
+
+## Files
+
+- `server.js` — Express routes, login session, SMTP verification and sending
+- `public/index.html` — login and dashboard
+- `public/script.js` — browser behavior
+- `public/style.css` — UI styling
+- `package.json` — dependencies
+- `vercel.json` — Vercel configuration
+
+## Local setup
+
+1. Install Node.js 20 or newer.
+2. Run `npm install`.
+3. Create a `.env` file using `.env.example` values.
+4. Run `npm start`.
+
+## Vercel environment variables
+
+Set these in Vercel → Project → Settings → Environment Variables:
+
+- `SITE_PASSWORD` — strong unique login password
+- `SESSION_SECRET` — random secret, at least 32 characters
+- `APP_ORIGIN` — your exact deployed origin
+
+Example:
+
+`APP_ORIGIN=https://old-code-email-launcher.vercel.app`
+
 Redeploy after changing environment variables.
-Open `/api/health` to check the app configuration.
-Never put a real Gmail App Password or session secret in GitHub. Rotate any credential that was previously exposed.
-Login
-The login password is read from `SITE_PASSWORD`; it is not stored in browser JavaScript. Although the requested password `Y##` can be entered as the environment value, it is extremely weak and should not be used on a public site. Choose a longer unique password.
-Message editor and images
-Paste a copied PNG/JPG image into the message body.
-Or use the image picker.
-Select an inserted image and adjust its width.
-Images are included inline in the message.
-Email sending
-This version is intentionally restricted to one recipient per send action and requires recipient-consent confirmation. It does not provide bulk dispatch or spam-filter bypass. Gmail's SMTP acceptance does not guarantee inbox placement; Gmail decides whether a message reaches Inbox, Promotions, or Spam.
+
+## Gmail
+
+Use a Gmail App Password with 2-Step Verification enabled.
+Never commit Gmail credentials or session secrets to GitHub.
+
+## Email sending
+
+This application sends one message per send action and requires confirmation
+that the recipient agreed to receive it.
+
+SMTP acceptance does not guarantee Inbox or Primary placement.
+For opt-in campaigns, use a reputable email provider with unsubscribe,
+suppression, bounce and complaint handling.
