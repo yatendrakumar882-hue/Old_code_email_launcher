@@ -1,315 +1,312 @@
+document.addEventListener('DOMContentLoaded', () => {
 
-const $ = (id) => document.getElementById(id);
+    const passwordGate = document.getElementById('password-gate');
+    const mainApp = document.getElementById('main-app');
+    const gateForm = document.getElementById('gate-form');
+    const gatePassword = document.getElementById('gate-password');
+    const gateError = document.getElementById('gate-error');
+    const gateSubmitBtn = document.getElementById('gate-submit-btn');
+    const toggleGatePassword = document.getElementById('toggle-gate-password');
+    const logoutBtn = document.getElementById('logout-btn');
 
-let isSending = false;
-let stopRequested = false;
-let selectedImage = null;
-let richMode = true;
+    if (window.location.search.includes('?')) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
 
-async function api(url, body = {}) {
-  const response = await fetch(url, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok || data.ok === false) {
-    throw new Error(data.error || "Request failed.");
-  }
-
-  return data;
-}
-
-function showMessage(text, error = false) {
-  $("composeMessage").textContent = text;
-  $("composeMessage").classList.toggle("error", error);
-}
-
-function setStatus(text) {
-  $("statusPill").textContent = text;
-}
-
-function updateRecipientPreview() {
-  const value = $("recipient").value.trim();
-  $("recipientPreview").textContent =
-    value || "Recipient address will appear here.";
-}
-
-function setCount(id, value) {
-  $(id).textContent = String(value);
-}
-
-function resetStats() {
-  ["attempted", "accepted", "failed", "remaining"].forEach(id => {
-    setCount(id, 0);
-  });
-
-  $("progressBar").style.width = "0%";
-  $("individualStatus").textContent =
-    "Individual recipient results will appear here.";
-}
-
-function showLogin() {
-  $("loginView").hidden = false;
-  $("appView").hidden = true;
-}
-
-function showApp() {
-  $("loginView").hidden = true;
-  $("appView").hidden = false;
-}
-
-async function checkLogin() {
-  try {
-    const response = await fetch("/api/status", {
-      credentials: "same-origin"
-    });
-    const data = await response.json();
-
-    if (data.authenticated) {
-      showApp();
+    if (sessionStorage.getItem('authenticated') === 'true') {
+        passwordGate?.classList.add('hidden');
+        mainApp?.classList.remove('hidden');
     } else {
-      showLogin();
-    }
-  } catch {
-    showLogin();
-  }
-}
-
-$("loginForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  $("loginMessage").textContent = "Checking password...";
-
-  try {
-    await api("/api/auth", {
-      password: $("loginPassword").value
-    });
-
-    $("loginPassword").value = "";
-    $("loginMessage").textContent = "";
-    showApp();
-  } catch (error) {
-    $("loginMessage").textContent = error.message;
-  }
-});
-
-$("logoutBtn").addEventListener("click", async () => {
-  if (!window.confirm("Are you sure you want to log out?")) return;
-
-  try {
-    await api("/api/logout");
-  } finally {
-    showLogin();
-  }
-});
-
-$("recipient").addEventListener("input", updateRecipientPreview);
-
-$("verifyBtn").addEventListener("click", async () => {
-  $("verifyBtn").disabled = true;
-  setStatus("Verifying");
-
-  try {
-    const result = await api("/api/verify-gmail", {
-      email: $("gmail").value.trim(),
-      appPassword: $("appPassword").value
-    });
-
-    showMessage(result.message);
-    setStatus("Verified");
-  } catch (error) {
-    showMessage(error.message, true);
-    setStatus("Error");
-  } finally {
-    $("verifyBtn").disabled = false;
-  }
-});
-
-$("sendBtn").addEventListener("click", async () => {
-  if (isSending) return;
-
-  const recipient = $("recipient").value.trim();
-
-  if (!recipient || /[,;\n]/.test(recipient)) {
-    showMessage("Enter exactly one recipient email address.", true);
-    return;
-  }
-
-  if (!$("consent").checked) {
-    showMessage("Please confirm recipient consent first.", true);
-    return;
-  }
-
-  const body = richMode
-    ? $("messageEditor").innerHTML
-    : $("messageEditor").innerText;
-
-  isSending = true;
-  stopRequested = false;
-
-  $("sendBtn").disabled = true;
-  $("stopBtn").disabled = false;
-  $("verifyBtn").disabled = true;
-
-  setStatus("Sending");
-  setCount("attempted", 1);
-  setCount("remaining", 1);
-  setCount("accepted", 0);
-  setCount("failed", 0);
-  $("progressBar").style.width = "0%";
-  $("individualStatus").textContent = `Sending to ${recipient}...`;
-  showMessage("Sending email...");
-
-  try {
-    if (stopRequested) throw new Error("Stopped.");
-
-    const result = await api("/api/send", {
-      senderName: $("senderName").value.trim(),
-      email: $("gmail").value.trim(),
-      appPassword: $("appPassword").value,
-      recipient,
-      subject: $("subject").value.trim(),
-      body,
-      isHtml: richMode,
-      consent: $("consent").checked
-    });
-
-    setCount("accepted", 1);
-    setCount("remaining", 0);
-    $("progressBar").style.width = "100%";
-    $("individualStatus").textContent =
-      `${result.message} Recipient: ${recipient}. Message ID: ${result.messageId || "not provided"}`;
-
-    showMessage(result.message);
-    setStatus("Accepted");
-  } catch (error) {
-    setCount("failed", 1);
-    setCount("remaining", 0);
-    $("individualStatus").textContent = error.message;
-    showMessage(error.message, true);
-    setStatus("Failed");
-  } finally {
-    isSending = false;
-    $("sendBtn").disabled = false;
-    $("stopBtn").disabled = true;
-    $("verifyBtn").disabled = false;
-  }
-});
-
-$("stopBtn").addEventListener("click", () => {
-  stopRequested = true;
-  $("stopBtn").disabled = true;
-
-  showMessage(
-    "Stop requested. An SMTP operation already in progress may finish."
-  );
-  setStatus("Stopping");
-});
-
-$("clearBtn").addEventListener("click", () => {
-  if (isSending) return;
-
-  ["senderName", "gmail", "appPassword", "subject", "recipient"].forEach(id => {
-    $(id).value = "";
-  });
-
-  $("messageEditor").innerHTML = "";
-  $("consent").checked = false;
-  selectedImage = null;
-
-  updateRecipientPreview();
-  resetStats();
-  showMessage("Cleared.");
-  setStatus("Ready");
-});
-
-$("richToggle").addEventListener("click", () => {
-  richMode = !richMode;
-  $("messageEditor").contentEditable = String(richMode);
-  $("richToggle").textContent = richMode ? "Rich text" : "Plain text";
-});
-
-function insertImageData(dataUrl) {
-  const image = document.createElement("img");
-  image.src = dataUrl;
-  image.style.width = `${$("imageWidth").value}px`;
-  image.style.maxWidth = "100%";
-  image.style.height = "auto";
-  image.style.display = "block";
-  image.style.margin = "8px 0";
-
-  $("messageEditor").appendChild(image);
-  selectImage(image);
-}
-
-function selectImage(image) {
-  if (selectedImage) selectedImage.classList.remove("selected-image");
-
-  selectedImage = image;
-  selectedImage.classList.add("selected-image");
-}
-
-$("messageEditor").addEventListener("click", (event) => {
-  if (event.target.tagName === "IMG") {
-    selectImage(event.target);
-  }
-});
-
-$("imageWidth").addEventListener("input", () => {
-  const width = $("imageWidth").value;
-  $("imageWidthLabel").textContent = `${width} px`;
-
-  if (selectedImage) {
-    selectedImage.style.width = `${width}px`;
-  }
-});
-
-$("imageFile").addEventListener("change", () => {
-  const file = $("imageFile").files[0];
-  if (!file) return;
-
-  if (!["image/png", "image/jpeg", "image/gif"].includes(file.type)) {
-    showMessage("Choose a PNG, JPG or GIF image.", true);
-    return;
-  }
-
-  if (file.size > 1024 * 1024) {
-    showMessage("Image must be 1 MB or smaller.", true);
-    return;
-  }
-
-  const reader = new FileReader();
-  reader.onload = () => insertImageData(reader.result);
-  reader.readAsDataURL(file);
-  $("imageFile").value = "";
-});
-
-$("messageEditor").addEventListener("paste", (event) => {
-  const items = event.clipboardData?.items || [];
-
-  for (const item of items) {
-    if (!item.type.startsWith("image/")) continue;
-
-    const file = item.getAsFile();
-    if (!file) continue;
-
-    if (file.size > 1024 * 1024) {
-      event.preventDefault();
-      showMessage("Pasted image must be 1 MB or smaller.", true);
-      return;
+        passwordGate?.classList.remove('hidden');
+        mainApp?.classList.add('hidden');
     }
 
-    event.preventDefault();
+    if (toggleGatePassword && gatePassword) {
+        toggleGatePassword.addEventListener('click', (e) => {
+            e.preventDefault();
+            const type = gatePassword.getAttribute('type') === 'password' ? 'text' : 'password';
+            gatePassword.setAttribute('type', type);
+            toggleGatePassword.innerHTML = type === 'password' ? '<i class="fa-regular fa-eye"></i>' : '<i class="fa-regular fa-eye-slash"></i>';
+        });
+    }
 
-    const reader = new FileReader();
-    reader.onload = () => insertImageData(reader.result);
-    reader.readAsDataURL(file);
-    return;
-  }
+    if (gateForm) {
+        gateForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const password = gatePassword.value.trim();
+            if (!password) return;
+
+            gateSubmitBtn.disabled = true;
+            gateSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
+            gateError?.classList.add('hidden');
+
+            try {
+                const response = await fetch('/api/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    sessionStorage.setItem('authenticated', 'true');
+                    passwordGate.classList.add('hidden');
+                    mainApp.classList.remove('hidden');
+                } else {
+                    gateError?.classList.remove('hidden');
+                    gatePassword.value = '';
+                    gatePassword.focus();
+                }
+            } catch (err) {
+                alert('Connection error.');
+            } finally {
+                gateSubmitBtn.disabled = false;
+                gateSubmitBtn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Enter';
+            }
+        });
+    }
+
+    if (logoutBtn) {
+        logoutBtn.addEventListener('dblclick', (e) => {
+            e.preventDefault();
+            sessionStorage.removeItem('authenticated');
+            window.location.href = window.location.pathname;
+        });
+    }
+
+    const dashboardEmail = document.getElementById('dashboard-email');
+    const dashboardPassword = document.getElementById('dashboard-password');
+    const togglePasswordBtn = document.getElementById('toggle-password');
+
+    const senderName = document.getElementById('sender-name');
+    const subject = document.getElementById('subject');
+    const messageBody = document.getElementById('message-body');
+
+    const recipientsInput = document.getElementById('recipients-input');
+    const detectedCount = document.getElementById('detected-count');
+    const emailValidationError = document.getElementById('email-validation-error');
+
+    const statTotal = document.getElementById('stat-total');
+    const statSent = document.getElementById('stat-sent');
+    const statFailed = document.getElementById('stat-failed');
+    const statRemaining = document.getElementById('stat-remaining');
+    const progressBar = document.getElementById('progress-bar');
+    const statusIcon = document.getElementById('status-icon');
+    const statusText = document.getElementById('status-text');
+
+    const sendBtn = document.getElementById('send-btn');
+    const stopBtn = document.getElementById('stop-btn');
+
+    let extractedEmails = [];
+    let isSending = false;
+    let stopRequested = false;
+
+    if (togglePasswordBtn && dashboardPassword) {
+        togglePasswordBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const type = dashboardPassword.getAttribute('type') === 'password' ? 'text' : 'password';
+            dashboardPassword.setAttribute('type', type);
+            togglePasswordBtn.innerHTML = type === 'password' ? '<i class="fa-regular fa-eye"></i>' : '<i class="fa-regular fa-eye-slash"></i>';
+        });
+    }
+
+    if (recipientsInput) {
+        recipientsInput.addEventListener('input', () => {
+            const text = recipientsInput.value;
+            if (!text.trim()) {
+                extractedEmails = [];
+                if (detectedCount) detectedCount.textContent = '0 found';
+                return;
+            }
+
+            const emailRegex = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi;
+            const matches = text.match(emailRegex) || [];
+
+            extractedEmails = [...new Set(matches.map(e => e.toLowerCase().trim()))];
+
+            if (detectedCount) detectedCount.textContent = `${extractedEmails.length} found`;
+            if (extractedEmails.length > 0 && emailValidationError) {
+                emailValidationError.classList.add('hidden');
+            }
+        });
+    }
+
+    function startSendingUI(total) {
+        isSending = true;
+        stopRequested = false;
+        if (statTotal) statTotal.textContent = total;
+        if (statSent) statSent.textContent = '0';
+        if (statFailed) statFailed.textContent = '0';
+        if (statRemaining) statRemaining.textContent = total;
+        if (progressBar) progressBar.style.width = '0%';
+
+        if (statusIcon) statusIcon.className = 'fa-solid fa-circle-notch fa-spin text-primary';
+        if (statusText) statusText.textContent = 'Sending emails...';
+
+        sendBtn?.classList.add('hidden');
+        stopBtn?.classList.remove('hidden');
+        if (stopBtn) stopBtn.disabled = false;
+    }
+
+    function updateProgressUI(sentCount, failedCount, total, customText) {
+        if (statSent) statSent.textContent = sentCount;
+        if (statFailed) statFailed.textContent = failedCount;
+
+        const remaining = Math.max(0, total - (sentCount + failedCount));
+        if (statRemaining) statRemaining.textContent = remaining;
+
+        const percentage = Math.min(100, Math.round(((sentCount + failedCount) / total) * 100));
+        if (progressBar) progressBar.style.width = `${percentage}%`;
+
+        if (customText && statusText && isSending && !stopRequested) {
+            statusText.textContent = customText;
+        }
+    }
+
+    function finishSendingUI() {
+        sendBtn?.classList.remove('hidden');
+        stopBtn?.classList.add('hidden');
+        if (sendBtn) {
+            sendBtn.disabled = false;
+            sendBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Send All';
+        }
+    }
+
+    if (sendBtn) {
+        sendBtn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            if (isSending) return;
+
+            const emailVal = dashboardEmail.value.trim();
+            const appPasswordVal = dashboardPassword.value.trim();
+            const senderNameVal = senderName.value.trim();
+            const subjectVal = subject.value.trim();
+            const messageBodyVal = messageBody.value.trim();
+
+            if (!emailVal || !appPasswordVal || !senderNameVal || !subjectVal || !messageBodyVal) {
+                return alert('Please fill in all input fields.');
+            }
+            if (extractedEmails.length === 0) {
+                emailValidationError?.classList.remove('hidden');
+                return alert('Please enter recipient emails.');
+            }
+
+            const recipientsToSend = [...extractedEmails];
+
+            sendBtn.disabled = true;
+            sendBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
+
+            try {
+                const verifyRes = await fetch('/api/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: emailVal, appPassword: appPasswordVal })
+                });
+
+                const verifyResult = await verifyRes.json();
+                if (!verifyResult.success) {
+                    alert(verifyResult.message || 'SMTP Verification failed.');
+                    finishSendingUI();
+                    return;
+                }
+
+                startSendingUI(recipientsToSend.length);
+
+                let sentCount = 0;
+                let failedCount = 0;
+
+                const response = await fetch('/api/send-stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: emailVal,
+                        appPassword: appPasswordVal,
+                        senderName: senderNameVal,
+                        subject: subjectVal,
+                        messageBody: messageBodyVal,
+                        recipients: recipientsToSend
+                    })
+                });
+
+                if (!response.ok) throw new Error('Streaming failed.');
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                let isStreamDone = false;
+
+                while (!isStreamDone) {
+                    if (stopRequested) break;
+
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const chunks = buffer.split('\n\n');
+                    buffer = chunks.pop() || '';
+
+                    for (const chunk of chunks) {
+                        const lines = chunk.split('\n');
+                        for (const line of lines) {
+                            const trimmed = line.trim();
+                            if (trimmed.startsWith('data: ')) {
+                                const dataStr = trimmed.replace('data: ', '').trim();
+                                if (dataStr === '[DONE]') {
+                                    isStreamDone = true;
+                                    break;
+                                }
+
+                                try {
+                                    const event = JSON.parse(dataStr);
+                                    if (event.success) {
+                                        sentCount++;
+                                        updateProgressUI(sentCount, failedCount, recipientsToSend.length, `Sent: ${event.recipient}`);
+                                    } else if (event.recipient) {
+                                        failedCount++;
+                                        updateProgressUI(sentCount, failedCount, recipientsToSend.length, `Failed: ${event.recipient}`);
+                                    }
+                                } catch (e) {
+                                    // Ignore keep-alive pings
+                                }
+                            }
+                        }
+                    }
+                }
+
+                isSending = false;
+                if (stopRequested) {
+                    if (statusIcon) statusIcon.className = 'fa-solid fa-circle-stop text-danger';
+                    if (statusText) statusText.textContent = 'Process stopped.';
+                } else {
+                    if (statusIcon) statusIcon.className = 'fa-solid fa-circle-check text-success';
+                    if (statusText) statusText.textContent = 'Completed!';
+                    alert(`Completed! Sent: ${sentCount}, Failed: ${failedCount}`);
+                }
+
+            } catch (err) {
+                console.error(err);
+                alert('Connection error occurred.');
+            } finally {
+                isSending = false;
+                finishSendingUI();
+            }
+        });
+    }
+
+    if (stopBtn) {
+        stopBtn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            stopRequested = true;
+            if (statusIcon) statusIcon.className = 'fa-solid fa-spinner fa-spin text-warning';
+            if (statusText) statusText.textContent = 'Stopping process...';
+            stopBtn.disabled = true;
+
+            try {
+                await fetch('/api/stop', { method: 'POST' });
+            } catch (e) {
+                console.error("Stop error", e);
+            }
+        });
+    }
 });
-
-checkLogin();
-updateRecipientPreview();
