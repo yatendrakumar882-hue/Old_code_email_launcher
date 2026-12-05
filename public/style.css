@@ -1,9 +1,4 @@
 
-/* =========================================
-   SECURE MAIL CONSOLE
-   Complete dashboard stylesheet
-   ========================================= */
-
 :root {
   --navy: #101e3d;
   --blue: #3858e8;
@@ -15,7 +10,6 @@
   --border: #e2e8f2;
   --green: #10a875;
   --red: #e34d61;
-  --orange: #e7a21b;
   --shadow: 0 8px 28px rgba(27, 43, 77, 0.06);
 }
 
@@ -38,7 +32,6 @@ body {
   line-height: 1.5;
 }
 
-/* IMPORTANT: Hide inactive login/dashboard views */
 .hidden {
   display: none !important;
 }
@@ -65,9 +58,7 @@ textarea {
   outline-color: var(--blue);
 }
 
-/* =========================================
-   LOGIN
-   ========================================= */
+/* LOGIN */
 
 .login-wrap {
   min-height: 100vh;
@@ -139,9 +130,7 @@ textarea {
   background: #fff;
 }
 
-/* =========================================
-   HEADER
-   ========================================= */
+/* HEADER */
 
 .topbar {
   min-height: 58px;
@@ -175,9 +164,7 @@ textarea {
   line-height: 1.4;
 }
 
-/* =========================================
-   MAIN LAYOUT
-   ========================================= */
+/* MAIN LAYOUT */
 
 .layout {
   width: min(1000px, calc(100% - 40px));
@@ -199,9 +186,7 @@ textarea {
   gap: 18px;
 }
 
-/* =========================================
-   PANELS / CARDS
-   ========================================= */
+/* CARDS */
 
 .panel {
   min-width: 0;
@@ -242,9 +227,7 @@ textarea {
   white-space: nowrap;
 }
 
-/* =========================================
-   FORM FIELDS
-   ========================================= */
+/* FORM */
 
 .field-grid {
   display: grid;
@@ -266,11 +249,6 @@ textarea {
   font-weight: 700;
 }
 
-.field input,
-.login-card input {
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
 .field input {
   display: block;
   width: 100%;
@@ -282,6 +260,7 @@ textarea {
   background: #fff;
   color: var(--text);
   font-size: 12px;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .field input::placeholder,
@@ -295,9 +274,7 @@ textarea {
   box-shadow: 0 0 0 3px rgba(56, 88, 232, 0.09);
 }
 
-/* =========================================
-   MESSAGE EDITOR
-   ========================================= */
+/* MESSAGE EDITOR */
 
 .editor-heading {
   display: flex;
@@ -375,9 +352,7 @@ textarea {
   outline-offset: 3px;
 }
 
-/* =========================================
-   IMAGE TOOLS
-   ========================================= */
+/* IMAGE TOOLS */
 
 .image-tools {
   display: flex;
@@ -424,9 +399,7 @@ textarea {
   background: #f6f8fc;
 }
 
-/* =========================================
-   HELP / CONSENT
-   ========================================= */
+/* HELP AND CONSENT */
 
 .help {
   margin: 10px 0;
@@ -451,9 +424,7 @@ textarea {
   accent-color: var(--blue);
 }
 
-/* =========================================
-   BUTTONS
-   ========================================= */
+/* BUTTONS */
 
 .actions {
   display: grid;
@@ -500,9 +471,7 @@ textarea {
   width: 100%;
 }
 
-/* =========================================
-   STATUS MESSAGE
-   ========================================= */
+/* STATUS */
 
 .status {
   min-height: 34px;
@@ -516,17 +485,36 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-/* =========================================
-   RECIPIENT CARD
-   ========================================= */
+/* RECIPIENT */
 
 .recipient-field {
   margin-top: 16px;
 }
 
-.recipient-field input {
-  height: 42px;
+.recipient-textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 220px;
+  padding: 14px 16px;
+  border: 1px solid #dce3ef;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
   font-size: 12px;
+  line-height: 1.6;
+  resize: vertical;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.recipient-textarea::placeholder {
+  color: #929db1;
+}
+
+.recipient-textarea:focus {
+  border-color: #8095f5;
+  box-shadow: 0 0 0 3px rgba(56, 88, 232, 0.09);
 }
 
 .preview {
@@ -541,9 +529,7 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-/* =========================================
-   PROGRESS MONITOR
-   ========================================= */
+/* PROGRESS */
 
 .stats {
   display: grid;
@@ -630,9 +616,7 @@ textarea {
   line-height: 1.6;
 }
 
-/* =========================================
-   RESPONSIVE
-   ========================================= */
+/* RESPONSIVE */
 
 @media (max-width: 850px) {
   .layout {
@@ -681,5 +665,9 @@ textarea {
 
   .panel-heading h2 {
     font-size: 15px;
+  }
+
+  .recipient-textarea {
+    min-height: 200px;
   }
 }
