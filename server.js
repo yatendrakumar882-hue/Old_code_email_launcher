@@ -47,6 +47,9 @@ const GENERIC_PREFIXES = new Set([
 const NATURAL_GREETINGS = ['Hi', 'Hello', 'Hey'];
 const NATURAL_SIGNOFFS = ['Best regards,', 'Thanks,', 'Warm regards,', 'Regards,'];
 
+// Common acronyms that should stay uppercase if written in caps
+const PRESERVE_UPPER = new Set(['SEO', 'URL', 'API', 'UI', 'UX', 'CRM', 'B2B', 'ROI', 'AI']);
+
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
@@ -212,6 +215,18 @@ function parseSpintax(text) {
     .trim();
 }
 
+// Softens ALL-CAPS words and repeated punctuation to look more natural
+function softenSpammyFormatting(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(/!{2,}/g, '!')
+    .replace(/\?{2,}/g, '?')
+    .replace(/\b([A-Z]{4,})\b/g, (word) => {
+      if (PRESERVE_UPPER.has(word)) return word;
+      return word.charAt(0) + word.slice(1).toLowerCase();
+    });
+}
+
 function personalizeContent(template, recipient) {
   if (!template) return '';
 
@@ -230,7 +245,7 @@ function personalizeContent(template, recipient) {
     .replace(/\{Domain\}/gi, recipient.domain)
     .replace(/\{Company\}/gi, recipient.company || recipient.domain);
 
-  return parseSpintax(content);
+  return softenSpammyFormatting(parseSpintax(content));
 }
 
 function htmlToPlainText(html) {
@@ -261,7 +276,6 @@ function parseDataUrlImage(dataUrl) {
   const base64Data = match[3];
   const buffer = Buffer.from(base64Data, 'base64');
 
-  // Guard against overly large images (> 6MB)
   if (!buffer.length || buffer.length > 6 * 1024 * 1024) return null;
 
   return {
