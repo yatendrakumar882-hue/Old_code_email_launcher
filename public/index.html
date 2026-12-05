@@ -1,153 +1,166 @@
-
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Secure Mail Console</title>
-  <link rel="stylesheet" href="/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Mail Console</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-  <section id="loginView" class="login-page">
-    <div class="login-card">
-      <div class="eyebrow">MAIL OPERATIONS</div>
-      <h1>Secure Mail Console</h1>
-      <p>Enter your password to continue.</p>
-
-      <form id="loginForm">
-        <label for="loginPassword">Password</label>
-        <input id="loginPassword" type="password"
-               autocomplete="current-password" required>
-        <button class="primary" type="submit">Log in</button>
-        <p id="loginMessage" class="message"></p>
-      </form>
+    <!-- Password Gate Overlay -->
+    <div id="password-gate" class="password-gate">
+        <div class="gate-card fade-in">
+            <div class="gate-icon">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+            <h2>Access Protected</h2>
+            <p>Enter the password to continue</p>
+            <form id="gate-form" autocomplete="off">
+                <div class="form-group">
+                    <div class="password-wrapper">
+                        <input type="password" id="gate-password" placeholder="Enter password..." autocomplete="off" required>
+                        <button type="button" id="toggle-gate-password" class="icon-button"><i class="fa-regular fa-eye"></i></button>
+                    </div>
+                </div>
+                <div id="gate-error" class="gate-error hidden">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span>Incorrect password</span>
+                </div>
+                <button type="submit" id="gate-submit-btn" class="btn btn-primary btn-block">
+                    <i class="fa-solid fa-arrow-right-to-bracket"></i> Enter
+                </button>
+            </form>
+        </div>
     </div>
-  </section>
 
-  <div id="appView" hidden>
-    <header class="topbar">
-      <div class="topbar-inner">
-        <div>
-          <div class="eyebrow">MAIL OPERATIONS</div>
-          <h1>Secure Mail Console</h1>
-        </div>
-        <button id="logoutBtn" class="light-button" type="button">Log out</button>
-      </div>
-    </header>
+    <div class="app-container hidden" id="main-app">
+        <!-- Header -->
+        <header class="app-header">
+            <h1><i class="fa-solid fa-shield-halved"></i> Secure Mail Console</h1>
+            <button type="button" id="logout-btn" class="btn btn-outline btn-sm logout-header-btn">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout (Double Click)
+            </button>
+        </header>
 
-    <main class="dashboard">
-      <section class="card compose-card">
-        <div class="card-heading">
-          <div>
-            <div class="eyebrow">MESSAGE BUILDER</div>
-            <h2>Compose email</h2>
-          </div>
-          <span class="pill">Gmail SMTP</span>
-        </div>
-
-        <div class="form-grid">
-          <label>Sender name
-            <input id="senderName" placeholder="Your name or business" maxlength="120">
-          </label>
-          <label>Your Gmail
-            <input id="gmail" type="email" placeholder="you@gmail.com" autocomplete="email">
-          </label>
-          <label>Gmail App Password
-            <input id="appPassword" type="password" placeholder="Gmail App Password" autocomplete="off">
-          </label>
-          <label>Email subject
-            <input id="subject" placeholder="Email subject" maxlength="250">
-          </label>
-        </div>
-
-        <div class="body-heading">
-          <label for="messageEditor">Message body</label>
-          <button id="richToggle" class="small-button" type="button">Rich text</button>
-        </div>
-
-        <div id="messageEditor" class="editor" contenteditable="true"
-             data-placeholder="Write your message here..."></div>
-
-        <div class="image-tools">
-          <label class="light-button file-button">
-            Add image
-            <input id="imageFile" type="file"
-                   accept="image/png,image/jpeg,image/gif" hidden>
-          </label>
-          <label class="width-control">
-            Selected image width
-            <input id="imageWidth" type="range" min="50" max="700" value="250">
-            <span id="imageWidthLabel">250 px</span>
-          </label>
-        </div>
-
-        <p class="help">
-          Paste an image or use Add image. Select an image to adjust its width.
-        </p>
-
-        <label class="consent-row">
-          <input id="consent" type="checkbox">
-          <span>I confirm this recipient has agreed to receive this email.</span>
-        </label>
-        <p class="help">Send only to people who explicitly agreed to receive your messages.</p>
-
-        <div class="button-row">
-          <button id="sendBtn" class="primary" type="button">Send email</button>
-          <button id="stopBtn" class="light-button" type="button" disabled>Stop</button>
-          <button id="verifyBtn" class="light-button" type="button">Verify Gmail</button>
-        </div>
-
-        <button id="clearBtn" class="light-button clear-button" type="button">Clear</button>
-        <div id="composeMessage" class="status-message">Ready to send.</div>
-      </section>
-
-      <aside class="right-column">
-        <section class="card recipient-card">
-          <div class="card-heading">
-            <div>
-              <div class="eyebrow">RECIPIENT</div>
-              <h2>Recipient email</h2>
+        <!-- Dashboard Section -->
+        <section id="dashboard-section">
+            <div class="dashboard-header fade-in">
+                <h2><i class="fa-solid fa-paper-plane"></i> Bulk Email Sender</h2>
             </div>
-            <span class="pill">One email per send</span>
-          </div>
 
-          <p class="help">Enter one email address belonging to a person who agreed to receive this message.</p>
-          <label for="recipient">Recipient email</label>
-          <textarea id="recipient" rows="7" placeholder="recipient@example.com"></textarea>
-          <div id="recipientPreview" class="recipient-preview">Recipient address will appear here.</div>
-        </section>
+            <div class="dashboard-grid">
+                <!-- Composer Card -->
+                <div class="card composer-card fade-in delay-1">
+                    <h3><i class="fa-solid fa-pen-to-square"></i> Compose Message</h3>
+                    <form id="compose-form">
+                        <div class="form-row">
+                            <div class="form-group half">
+                                <label for="sender-name">Sender Name</label>
+                                <input type="text" id="sender-name" placeholder="E.g., John Doe" required>
+                            </div>
+                            <div class="form-group half">
+                                <label for="dashboard-email">Your Gmail</label>
+                                <input type="email" id="dashboard-email" placeholder="you@gmail.com" required>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group half">
+                                <label for="dashboard-password">App Password</label>
+                                <div class="password-wrapper">
+                                    <input type="password" id="dashboard-password" placeholder="16-char app password" required>
+                                    <button type="button" id="toggle-password" class="icon-button"><i class="fa-regular fa-eye"></i></button>
+                                </div>
+                            </div>
+                            <div class="form-group half">
+                                <label for="subject">Email Subject</label>
+                                <input type="text" id="subject" placeholder="Enter subject line..." required>
+                            </div>
+                        </div>
+                        <div class="form-group flex-grow">
+                            <label for="message-body">Message Body (Plain Text or HTML)</label>
+                            <textarea id="message-body" placeholder="Write your email here... Spintax supported: {Hi|Hello|Hey}" required></textarea>
+                        </div>
+                        
+                        <!-- Anti Spam Turnstile -->
+                        <div class="form-group" style="margin-top: 1rem;">
+                            <label><i class="fa-solid fa-shield-cat"></i> Spam Protection</label>
+                            <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-theme="light"></div>
+                        </div>
+                    </form>
+                </div>
 
-        <section class="card progress-card">
-          <div class="card-heading">
-            <div>
-              <div class="eyebrow">LIVE STATUS</div>
-              <h2>Progress monitor</h2>
+                <!-- Recipients & Control Card -->
+                <div class="right-column">
+                    <div class="card recipients-card fade-in delay-2">
+                        <div class="card-header-flex">
+                            <h3><i class="fa-solid fa-users"></i> Recipients</h3>
+                            <span class="badge" id="detected-count">0 found</span>
+                        </div>
+                        <p class="help-subtext">Paste emails (comma separated, new lines, or Excel copy)</p>
+                        <div class="form-group flex-grow">
+                            <textarea id="recipients-input" placeholder="john@example.com&#10;jane@example.com"></textarea>
+                        </div>
+                        <div id="email-validation-error" class="error-message hidden">
+                            <i class="fa-solid fa-triangle-exclamation"></i> <span>Please enter valid recipients.</span>
+                        </div>
+                    </div>
+
+                    <!-- Progress Monitor Card -->
+                    <div class="card progress-card fade-in delay-3">
+                        <h3><i class="fa-solid fa-chart-pie"></i> Progress Monitor</h3>
+
+                        <div class="stats-grid">
+                            <div class="stat-box neutral">
+                                <span class="stat-label">Total</span>
+                                <span class="stat-value" id="stat-total">0</span>
+                            </div>
+                            <div class="stat-box success">
+                                <span class="stat-label">Sent</span>
+                                <span class="stat-value" id="stat-sent">0</span>
+                            </div>
+                            <div class="stat-box danger">
+                                <span class="stat-label">Failed</span>
+                                <span class="stat-value" id="stat-failed">0</span>
+                            </div>
+                            <div class="stat-box warning">
+                                <span class="stat-label">Remaining</span>
+                                <span class="stat-value" id="stat-remaining">0</span>
+                            </div>
+                        </div>
+
+                        <div class="progress-bar-container">
+                            <div class="progress-bar" id="progress-bar" style="width: 0%;"></div>
+                        </div>
+
+                        <div class="status-indicator">
+                            <i id="status-icon" class="fa-solid fa-circle-pause text-muted"></i>
+                            <span id="status-text">Ready to send</span>
+                        </div>
+
+                        <div class="control-buttons">
+                            <button type="button" id="send-btn" class="btn btn-success btn-lg flex-1">
+                                <i class="fa-solid fa-paper-plane"></i> Send All
+                            </button>
+                            <button type="button" id="stop-btn" class="btn btn-danger btn-lg flex-1 hidden">
+                                <i class="fa-solid fa-stop"></i> Stop Sending
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <span id="statusPill" class="pill">Ready</span>
-          </div>
-
-          <div class="stats-grid">
-            <div class="stat"><span>ATTEMPTED</span><strong id="attempted">0</strong></div>
-            <div class="stat"><span>SMTP ACCEPTED</span><strong class="green" id="accepted">0</strong></div>
-            <div class="stat"><span>FAILED</span><strong class="red" id="failed">0</strong></div>
-            <div class="stat"><span>REMAINING</span><strong id="remaining">0</strong></div>
-          </div>
-
-          <div class="progress-track"><div id="progressBar"></div></div>
-
-          <h3>Individual email status</h3>
-          <div id="individualStatus" class="individual-status">
-            Individual recipient results will appear here.
-          </div>
-          <p class="notice">
-            SMTP accepted means Gmail accepted the message for processing.
-            It does not guarantee Inbox or Primary placement.
-          </p>
         </section>
-      </aside>
-    </main>
-  </div>
+    </div>
 
-  <script src="/script.js" defer></script>
+    <!-- Cloudflare Turnstile -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <script src="script.js"></script>
 </body>
+
 </html>
