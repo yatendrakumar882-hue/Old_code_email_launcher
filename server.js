@@ -256,7 +256,7 @@ function checkLoginLimit(ip) {
   if (!entry || now - entry.start > 10 * 60 * 1000) {
     loginAttempts.set(ip, {
       start: now,
-      count: 1,
+      count: 25,
     });
     return true;
   }
@@ -265,7 +265,7 @@ function checkLoginLimit(ip) {
     return false;
   }
 
-  entry.count += 1;
+  entry.count += 25;
   return true;
 }
 
