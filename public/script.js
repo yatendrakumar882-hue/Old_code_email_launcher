@@ -1,612 +1,542 @@
 
-document.addEventListener('DOMContentLoaded', () => {
-    'use strict';
+(() => {
+  'use strict';
 
-    const $ = (id) => document.getElementById(id);
+  const $ = id => document.getElementById(id);
 
-    // Login elements
-    const passwordGate = $('password-gate');
-    const mainApp = $('main-app');
-    const gateForm = $('gate-form');
-    const gatePassword = $('gate-password');
-    const gateError = $('gate-error');
-    const gateSubmitBtn = $('gate-submit-btn');
-    const toggleGatePassword = $('toggle-gate-password');
-    const logoutBtn = $('logout-btn');
+  const loginScreen = $('login-screen');
+  const app = $('app');
+  const loginForm = $('login-form');
+  const loginPassword = $('login-password');
+  const loginError = $('login-error');
+  const editor = $('message-editor');
+  const imageFile = $('image-file');
+  const imageWidth = $('image-width');
+  const widthLabel = $('width-label');
 
-    // Mail form elements
-    const dashboardEmail = $('dashboard-email');
-    const dashboardPassword = $('dashboard-password');
-    const togglePasswordBtn = $('toggle-password');
+  let selectedImage = null;
+  let plainMode = true;
+  let isBusy = false;
 
-    const senderName = $('sender-name');
-    const subject = $('subject');
-    const messageBody = $('message-body');
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      credentials: 'same-origin',
+      ...options,
+      headers: {
+        ...(options.headers || {})
+      }
+    });
 
-    const recipientsInput = $('recipients-input');
-    const detectedCount = $('detected-count');
-    const emailValidationError = $('email-validation-error');
+    let data = {};
 
-    // Progress elements
-    const statTotal = $('stat-total');
-    const statSent = $('stat-sent');
-    const statFailed = $('stat-failed');
-    const statRemaining = $('stat-remaining');
-    const progressBar = $('progress-bar');
-    const statusIcon = $('status-icon');
-    const statusText = $('status-text');
-
-    const sendBtn = $('send-btn');
-    const stopBtn = $('stop-btn');
-
-    let extractedEmails = [];
-    let isSending = false;
-    let stopRequested = false;
-    let activeReader = null;
-
-    // --------------------------------------------------
-    // Helpers
-    // --------------------------------------------------
-
-    function setStatus(message, iconClass = 'fa-solid fa-circle-info') {
-        if (statusText) statusText.textContent = message;
-        if (statusIcon) statusIcon.className = iconClass;
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
     }
 
-    function showApp() {
-        passwordGate?.classList.add('hidden');
-        mainApp?.classList.remove('hidden');
+    if (!response.ok) {
+      throw new Error(
+        data.message || `Server returned ${response.status}`
+      );
     }
 
-    function showLogin() {
-        passwordGate?.classList.remove('hidden');
-        mainApp?.classList.add('hidden');
+    return data;
+  }
+
+  function showApp() {
+    loginScreen.classList.add('hidden');
+    app.classList.remove('hidden');
+  }
+
+  function showLogin() {
+    app.classList.add('hidden');
+    loginScreen.classList.remove('hidden');
+  }
+
+  async function checkSession() {
+    try {
+      await api('/api/session');
+      showApp();
+    } catch {
+      showLogin();
     }
+  }
 
-    async function readJsonResponse(response) {
-        const text = await response.text();
+  loginForm.addEventListener('submit', async event => {
+    event.preventDefault();
 
-        try {
-            return text ? JSON.parse(text) : {};
-        } catch {
-            throw new Error(
-                `Server returned an invalid response (${response.status}).`
-            );
-        }
+    $('login-btn').disabled = true;
+    loginError.textContent = '';
+
+    try {
+      await api('/api/auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          password: loginPassword.value
+        })
+      });
+
+      loginPassword.value = '';
+      showApp();
+    } catch (error) {
+      loginError.textContent = error.message;
+    } finally {
+      $('login-btn').disabled = false;
     }
+  });
 
-    function setButtonLoading(button, loading, loadingText, normalHtml) {
-        if (!button) return;
-
-        button.disabled = loading;
-        button.innerHTML = loading ? loadingText : normalHtml;
+  /*
+   * Logout requires a double click.
+   */
+  $('logout-btn').addEventListener('dblclick', async () => {
+    try {
+      await api('/api/logout', {
+        method: 'POST'
+      });
+    } catch {
+      // Show login even if the session has already expired.
+    } finally {
+      showLogin();
     }
+  });
 
-    function getUniqueEmails(text) {
-        const regex =
-            /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+  /*
+   * Plain text / HTML editor mode.
+   */
+  $('plain-mode').addEventListener('click', () => {
+    plainMode = true;
 
-        const matches = String(text || '').match(regex) || [];
+    $('plain-mode').classList.add('active');
+    $('html-mode').classList.remove('active');
 
-        return [...new Set(
-            matches.map(email => email.trim().toLowerCase())
-        )];
+    editor.style.whiteSpace = 'pre-wrap';
+  });
+
+  $('html-mode').addEventListener('click', () => {
+    plainMode = false;
+
+    $('html-mode').classList.add('active');
+    $('plain-mode').classList.remove('active');
+
+    editor.style.whiteSpace = 'normal';
+  });
+
+  /*
+   * Select an image inside the editor.
+   */
+  function selectImage(img) {
+    editor.querySelectorAll('img.selected-image')
+      .forEach(image => {
+        image.classList.remove('selected-image');
+      });
+
+    selectedImage = img || null;
+
+    if (selectedImage) {
+      selectedImage.classList.add('selected-image');
+
+      const width = Math.round(
+        selectedImage.getBoundingClientRect().width ||
+        selectedImage.width ||
+        420
+      );
+
+      imageWidth.value = Math.max(
+        80,
+        Math.min(700, width)
+      );
+
+      widthLabel.textContent = `${imageWidth.value} px`;
     }
+  }
 
-    function updateRecipientCount() {
-        extractedEmails = getUniqueEmails(
-            recipientsInput?.value || ''
+  editor.addEventListener('click', event => {
+    if (event.target instanceof HTMLImageElement) {
+      selectImage(event.target);
+    } else if (!event.target.closest('img')) {
+      selectImage(null);
+    }
+  });
+
+  /*
+   * Resize selected image using the slider.
+   */
+  imageWidth.addEventListener('input', () => {
+    widthLabel.textContent = `${imageWidth.value} px`;
+
+    if (selectedImage) {
+      selectedImage.style.width = `${imageWidth.value}px`;
+      selectedImage.style.maxWidth = '100%';
+      selectedImage.style.height = 'auto';
+    }
+  });
+
+  /*
+   * Resize image before inserting it into the editor.
+   */
+  function resizeImage(file, maxWidth = 1400) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+
+      img.onload = () => {
+        const scale = Math.min(
+          1,
+          maxWidth / img.width
         );
 
-        if (detectedCount) {
-            detectedCount.textContent =
-                `${extractedEmails.length} found`;
-        }
+        const canvas = document.createElement('canvas');
 
-        if (extractedEmails.length > 0) {
-            emailValidationError?.classList.add('hidden');
-        }
-    }
-
-    function updateProgress(sent, failed, total) {
-        const completed = sent + failed;
-        const remaining = Math.max(0, total - completed);
-
-        if (statSent) statSent.textContent = String(sent);
-        if (statFailed) statFailed.textContent = String(failed);
-        if (statRemaining) statRemaining.textContent = String(remaining);
-        if (statTotal) statTotal.textContent = String(total);
-
-        const percent = total > 0
-            ? Math.min(100, Math.round((completed / total) * 100))
-            : 0;
-
-        if (progressBar) {
-            progressBar.style.width = `${percent}%`;
-        }
-    }
-
-    function startSendingUI(total) {
-        isSending = true;
-        stopRequested = false;
-
-        updateProgress(0, 0, total);
-
-        setStatus(
-            'Connecting to Gmail...',
-            'fa-solid fa-circle-notch fa-spin text-primary'
+        canvas.width = Math.max(
+          1,
+          Math.round(img.width * scale)
         );
 
-        sendBtn?.classList.add('hidden');
-        stopBtn?.classList.remove('hidden');
-
-        if (stopBtn) stopBtn.disabled = false;
-    }
-
-    function finishSendingUI() {
-        isSending = false;
-        activeReader = null;
-
-        sendBtn?.classList.remove('hidden');
-        stopBtn?.classList.add('hidden');
-
-        if (sendBtn) {
-            sendBtn.disabled = false;
-            sendBtn.innerHTML =
-                '<i class="fa-solid fa-paper-plane"></i> Send';
-        }
-
-        if (stopBtn) stopBtn.disabled = false;
-    }
-
-    async function logout() {
-        try {
-            await fetch('/api/logout', {
-                method: 'POST',
-                credentials: 'same-origin'
-            });
-        } catch (error) {
-            console.error('Logout request failed:', error);
-        }
-
-        sessionStorage.removeItem('authenticated');
-        window.location.replace(window.location.pathname);
-    }
-
-    // --------------------------------------------------
-    // Login
-    // --------------------------------------------------
-
-    // Server cookie is the real authentication.
-    // sessionStorage is only used for UI state.
-    showLogin();
-
-    if (toggleGatePassword && gatePassword) {
-        toggleGatePassword.addEventListener('click', (event) => {
-            event.preventDefault();
-
-            const show =
-                gatePassword.getAttribute('type') === 'password';
-
-            gatePassword.setAttribute(
-                'type',
-                show ? 'text' : 'password'
-            );
-
-            toggleGatePassword.innerHTML = show
-                ? '<i class="fa-regular fa-eye-slash"></i>'
-                : '<i class="fa-regular fa-eye"></i>';
-        });
-    }
-
-    if (gateForm) {
-        gateForm.addEventListener('submit', async (event) => {
-            event.preventDefault();
-
-            const password = gatePassword?.value || '';
-
-            if (!password) {
-                gateError?.classList.remove('hidden');
-                return;
-            }
-
-            setButtonLoading(
-                gateSubmitBtn,
-                true,
-                '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...',
-                '<i class="fa-solid fa-arrow-right-to-bracket"></i> Enter'
-            );
-
-            gateError?.classList.add('hidden');
-
-            try {
-                const response = await fetch('/api/auth', {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ password })
-                });
-
-                const result = await readJsonResponse(response);
-
-                if (!response.ok || !result.success) {
-                    gateError?.classList.remove('hidden');
-
-                    if (gatePassword) {
-                        gatePassword.value = '';
-                        gatePassword.focus();
-                    }
-
-                    return;
-                }
-
-                sessionStorage.setItem('authenticated', 'true');
-                showApp();
-
-            } catch (error) {
-                console.error('Login error:', error);
-                alert(error.message || 'Connection error. Please try again.');
-            } finally {
-                setButtonLoading(
-                    gateSubmitBtn,
-                    false,
-                    '',
-                    '<i class="fa-solid fa-arrow-right-to-bracket"></i> Enter'
-                );
-            }
-        });
-    }
-
-    // Double-click logout
-    if (logoutBtn) {
-        logoutBtn.addEventListener('dblclick', async (event) => {
-            event.preventDefault();
-
-            if (logoutBtn.disabled) return;
-
-            logoutBtn.disabled = true;
-            logoutBtn.innerHTML =
-                '<i class="fa-solid fa-spinner fa-spin"></i> Logging out...';
-
-            await logout();
-        });
-    }
-
-    // --------------------------------------------------
-    // Gmail App Password visibility
-    // --------------------------------------------------
-
-    if (togglePasswordBtn && dashboardPassword) {
-        togglePasswordBtn.addEventListener('click', (event) => {
-            event.preventDefault();
-
-            const show =
-                dashboardPassword.getAttribute('type') === 'password';
-
-            dashboardPassword.setAttribute(
-                'type',
-                show ? 'text' : 'password'
-            );
-
-            togglePasswordBtn.innerHTML = show
-                ? '<i class="fa-regular fa-eye-slash"></i>'
-                : '<i class="fa-regular fa-eye"></i>';
-        });
-    }
-
-    // --------------------------------------------------
-    // Recipient parsing
-    // --------------------------------------------------
-
-    if (recipientsInput) {
-        recipientsInput.addEventListener(
-            'input',
-            updateRecipientCount
+        canvas.height = Math.max(
+          1,
+          Math.round(img.height * scale)
         );
 
-        updateRecipientCount();
+        const ctx = canvas.getContext('2d');
+
+        if (!ctx) {
+          URL.revokeObjectURL(url);
+          reject(new Error('Image processing is not supported.'));
+          return;
+        }
+
+        ctx.drawImage(
+          img,
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        );
+
+        URL.revokeObjectURL(url);
+
+        resolve(canvas.toDataURL('image/png'));
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Could not read image.'));
+      };
+
+      img.src = url;
+    });
+  }
+
+  /*
+   * Insert a pasted or selected image.
+   */
+  async function insertImageFile(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      return;
     }
 
-    // --------------------------------------------------
-    // Send one email
-    // --------------------------------------------------
+    try {
+      const dataUrl = await resizeImage(file);
 
-    if (sendBtn) {
-        sendBtn.addEventListener('click', async (event) => {
-            event.preventDefault();
+      const img = document.createElement('img');
 
-            if (isSending) return;
+      img.src = dataUrl;
+      img.alt = 'Pasted image';
+      img.dataset.inlineImage = 'true';
+      img.dataset.cid = `img-${crypto.randomUUID()}`;
 
-            const emailVal =
-                dashboardEmail?.value.trim().toLowerCase() || '';
+      img.style.width = `${imageWidth.value}px`;
+      img.style.maxWidth = '100%';
+      img.style.height = 'auto';
 
-            const appPasswordVal =
-                dashboardPassword?.value.trim() || '';
+      editor.focus();
 
-            const senderNameVal =
-                senderName?.value.trim() || '';
+      const selection = window.getSelection();
 
-            const subjectVal =
-                subject?.value.trim() || '';
+      if (
+        selection &&
+        selection.rangeCount &&
+        editor.contains(selection.anchorNode)
+      ) {
+        const range = selection.getRangeAt(0);
 
-            const messageBodyVal =
-                messageBody?.value.trim() || '';
+        range.deleteContents();
+        range.insertNode(img);
 
-            updateRecipientCount();
+        range.setStartAfter(img);
+        range.collapse(true);
 
-            if (
-                !emailVal ||
-                !appPasswordVal ||
-                !senderNameVal ||
-                !subjectVal ||
-                !messageBodyVal
-            ) {
-                alert('Please fill in all required fields.');
-                return;
-            }
+        selection.removeAllRanges();
+        selection.addRange(range);
+      } else {
+        editor.appendChild(img);
+      }
 
-            if (extractedEmails.length === 0) {
-                emailValidationError?.classList.remove('hidden');
-                alert('Please enter a valid recipient email.');
-                return;
-            }
+      selectImage(img);
+    } catch (error) {
+      alert(error.message);
+    }
+  }
 
-            // Current Vercel server accepts one recipient per request.
-            if (extractedEmails.length !== 1) {
-                alert(
-                    'Please enter exactly one recipient email per send request.'
-                );
-                return;
-            }
+  /*
+   * Paste image or text directly into Message body.
+   */
+  editor.addEventListener('paste', async event => {
+    const items = [
+      ...(event.clipboardData?.items || [])
+    ];
 
-            const recipient = extractedEmails[0];
+    const imageItem = items.find(item =>
+      item.type.startsWith('image/')
+    );
 
-            setButtonLoading(
-                sendBtn,
-                true,
-                '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...',
-                '<i class="fa-solid fa-paper-plane"></i> Send'
-            );
+    if (imageItem) {
+      event.preventDefault();
 
-            try {
-                // First verify SMTP credentials
-                const verifyResponse = await fetch('/api/verify', {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        email: emailVal,
-                        appPassword: appPasswordVal
-                    })
-                });
+      await insertImageFile(
+        imageItem.getAsFile()
+      );
 
-                const verifyResult =
-                    await readJsonResponse(verifyResponse);
-
-                if (
-                    verifyResponse.status === 401
-                ) {
-                    sessionStorage.removeItem('authenticated');
-                    showLogin();
-
-                    alert('Your login session expired. Please login again.');
-                    return;
-                }
-
-                if (!verifyResponse.ok || !verifyResult.success) {
-                    alert(
-                        verifyResult.message ||
-                        verifyResult.error ||
-                        'SMTP verification failed.'
-                    );
-                    return;
-                }
-
-                startSendingUI(1);
-
-                let sentCount = 0;
-                let failedCount = 0;
-                let serverReportedError = '';
-
-                setStatus(
-                    `Sending to ${recipient}...`,
-                    'fa-solid fa-circle-notch fa-spin text-primary'
-                );
-
-                const response = await fetch('/api/send-stream', {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        email: emailVal,
-                        appPassword: appPasswordVal,
-                        senderName: senderNameVal,
-                        subject: subjectVal,
-                        messageBody: messageBodyVal,
-                        recipients: [recipient]
-                    })
-                });
-
-                if (response.status === 401) {
-                    sessionStorage.removeItem('authenticated');
-                    showLogin();
-
-                    throw new Error(
-                        'Your login session expired. Please login again.'
-                    );
-                }
-
-                if (!response.ok) {
-                    const errorResult =
-                        await readJsonResponse(response);
-
-                    throw new Error(
-                        errorResult.error ||
-                        errorResult.message ||
-                        `Send request failed (${response.status}).`
-                    );
-                }
-
-                if (!response.body) {
-                    throw new Error('Streaming response unavailable.');
-                }
-
-                const reader = response.body.getReader();
-                activeReader = reader;
-
-                const decoder = new TextDecoder();
-                let buffer = '';
-                let doneReceived = false;
-
-                while (!doneReceived) {
-                    if (stopRequested) {
-                        try {
-                            await reader.cancel();
-                        } catch {}
-                        break;
-                    }
-
-                    const { done, value } = await reader.read();
-
-                    if (done) break;
-
-                    buffer += decoder.decode(value, { stream: true });
-
-                    const chunks = buffer.split('\n\n');
-                    buffer = chunks.pop() || '';
-
-                    for (const chunk of chunks) {
-                        const lines = chunk.split('\n');
-
-                        for (const line of lines) {
-                            const trimmed = line.trim();
-
-                            if (!trimmed.startsWith('data:')) {
-                                continue;
-                            }
-
-                            const dataStr =
-                                trimmed.slice(5).trim();
-
-                            if (dataStr === '[DONE]') {
-                                doneReceived = true;
-                                break;
-                            }
-
-                            try {
-                                const data = JSON.parse(dataStr);
-
-                                if (data.success) {
-                                    sentCount++;
-                                    updateProgress(
-                                        sentCount,
-                                        failedCount,
-                                        1
-                                    );
-
-                                    setStatus(
-                                        `SMTP accepted: ${data.recipient}`,
-                                        'fa-solid fa-circle-check text-success'
-                                    );
-                                } else {
-                                    failedCount++;
-                                    serverReportedError =
-                                        data.error || 'SMTP send failed.';
-
-                                    updateProgress(
-                                        sentCount,
-                                        failedCount,
-                                        1
-                                    );
-
-                                    setStatus(
-                                        `Failed: ${data.recipient}`,
-                                        'fa-solid fa-circle-exclamation text-danger'
-                                    );
-                                }
-                            } catch {
-                                // Ignore invalid or empty SSE lines.
-                            }
-                        }
-
-                        if (doneReceived) break;
-                    }
-                }
-
-                if (stopRequested) {
-                    setStatus(
-                        'Stopped by user. Check Gmail Sent folder to confirm status.',
-                        'fa-solid fa-circle-stop text-warning'
-                    );
-                } else if (sentCount === 1) {
-                    setStatus(
-                        'SMTP accepted the message. Inbox placement is not guaranteed.',
-                        'fa-solid fa-circle-check text-success'
-                    );
-
-                    alert(
-                        'SMTP accepted the message. This does not guarantee Primary Inbox placement.'
-                    );
-                } else {
-                    setStatus(
-                        serverReportedError || 'Message was not accepted.',
-                        'fa-solid fa-circle-exclamation text-danger'
-                    );
-
-                    alert(
-                        serverReportedError ||
-                        'Message sending failed.'
-                    );
-                }
-
-            } catch (error) {
-                console.error('Send error:', error);
-
-                setStatus(
-                    error.message || 'Sending failed.',
-                    'fa-solid fa-circle-exclamation text-danger'
-                );
-
-                alert(error.message || 'Connection error occurred.');
-
-            } finally {
-                finishSendingUI();
-            }
-        });
+      return;
     }
 
-    // --------------------------------------------------
-    // Stop request
-    // --------------------------------------------------
+    if (plainMode) {
+      event.preventDefault();
 
-    if (stopBtn) {
-        stopBtn.addEventListener('click', async (event) => {
-            event.preventDefault();
+      const text =
+        event.clipboardData?.getData('text/plain') || '';
 
-            if (!isSending) return;
-
-            stopRequested = true;
-            stopBtn.disabled = true;
-
-            setStatus(
-                'Stopping browser stream. The message may already have been sent.',
-                'fa-solid fa-spinner fa-spin text-warning'
-            );
-
-            if (activeReader) {
-                try {
-                    await activeReader.cancel();
-                } catch {}
-            }
-
-            // Serverless SMTP send may already be in progress.
-            // Do not claim it was cancelled on the server.
-        });
+      document.execCommand(
+        'insertText',
+        false,
+        text
+      );
     }
-});
+  });
+
+  /*
+   * Image picker button.
+   */
+  $('insert-image').addEventListener('click', () => {
+    imageFile.click();
+  });
+
+  imageFile.addEventListener('change', async () => {
+    await insertImageFile(
+      imageFile.files?.[0]
+    );
+
+    imageFile.value = '';
+  });
+
+  /*
+   * Recipient preview.
+   */
+  $('recipient').addEventListener('input', () => {
+    $('recipient-preview').textContent =
+      $('recipient').value.trim() ||
+      'No recipient entered';
+  });
+
+  /*
+   * Clear message body.
+   */
+  $('clear-btn').addEventListener('click', () => {
+    editor.innerHTML = '';
+    selectImage(null);
+
+    $('compose-status').textContent =
+      'Message cleared.';
+  });
+
+  /*
+   * Collect embedded images before sending.
+   */
+  function getInlineImages() {
+    const images = [];
+
+    editor.querySelectorAll(
+      'img[data-inline-image="true"]'
+    ).forEach((img, index) => {
+      const data = img.src;
+
+      if (!data.startsWith('data:image/')) {
+        return;
+      }
+
+      const cid =
+        img.dataset.cid ||
+        `inline-${index + 1}`;
+
+      img.dataset.cid = cid;
+
+      images.push({
+        data,
+        cid
+      });
+
+      img.src = `cid:${cid}`;
+      img.removeAttribute('data-inline-image');
+    });
+
+    return images;
+  }
+
+  /*
+   * Restore images in the editor after send attempt.
+   */
+  function restoreImageData(images) {
+    editor.querySelectorAll(
+      'img[src^="cid:"]'
+    ).forEach(img => {
+      const cid = img
+        .getAttribute('src')
+        .slice(4);
+
+      const item = images.find(
+        image => image.cid === cid
+      );
+
+      if (item) {
+        img.src = item.data;
+        img.dataset.inlineImage = 'true';
+      }
+    });
+  }
+
+  /*
+   * Verify Gmail SMTP credentials.
+   */
+  $('verify-btn').addEventListener('click', async () => {
+    if (isBusy) {
+      return;
+    }
+
+    isBusy = true;
+
+    $('compose-status').textContent =
+      'Verifying Gmail SMTP…';
+
+    try {
+      const result = await api('/api/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: $('sender-email').value.trim(),
+          appPassword: $('app-password').value
+        })
+      });
+
+      $('compose-status').textContent =
+        result.message;
+    } catch (error) {
+      $('compose-status').textContent =
+        error.message;
+    } finally {
+      isBusy = false;
+    }
+  });
+
+  /*
+   * Send one email to one recipient.
+   */
+  $('compose-form').addEventListener('submit', async event => {
+    event.preventDefault();
+
+    if (isBusy) {
+      return;
+    }
+
+    if (!$('consent').checked) {
+      alert(
+        'Confirm recipient consent before sending.'
+      );
+      return;
+    }
+
+    isBusy = true;
+    $('send-btn').disabled = true;
+
+    $('state-pill').textContent = 'Sending';
+
+    $('stat-total').textContent = '1';
+    $('stat-accepted').textContent = '0';
+    $('stat-failed').textContent = '0';
+    $('stat-remaining').textContent = '1';
+
+    $('progress-bar').style.width = '0%';
+
+    $('activity').textContent =
+      'Sending to ' +
+      $('recipient').value.trim() +
+      '…';
+
+    const images = getInlineImages();
+
+    const html = editor.innerHTML;
+    const text =
+      editor.innerText ||
+      editor.textContent ||
+      '';
+
+    try {
+      const result = await api('/api/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: $('sender-email').value.trim(),
+          appPassword: $('app-password').value,
+          senderName: $('sender-name').value.trim(),
+          subject: $('subject').value.trim(),
+          recipient: $('recipient').value.trim(),
+          html,
+          text,
+          images
+        })
+      });
+
+      $('stat-accepted').textContent = '1';
+      $('stat-remaining').textContent = '0';
+
+      $('progress-bar').style.width = '100%';
+      $('state-pill').textContent = 'Accepted';
+
+      $('activity').textContent =
+        `${result.message} Recipient: ${result.recipient}. ` +
+        `Message ID: ${result.messageId || 'not returned'}`;
+
+      $('compose-status').textContent =
+        'SMTP accepted the message. Inbox placement is not guaranteed.';
+    } catch (error) {
+      $('stat-failed').textContent = '1';
+      $('stat-remaining').textContent = '0';
+
+      $('progress-bar').style.width = '100%';
+      $('state-pill').textContent = 'Failed';
+
+      $('activity').textContent =
+        error.message;
+
+      $('compose-status').textContent =
+        error.message;
+    } finally {
+      restoreImageData(images);
+
+      isBusy = false;
+      $('send-btn').disabled = false;
+    }
+  });
+
+  /*
+   * Check existing login session.
+   */
+  checkSession();
+})();
