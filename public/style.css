@@ -30,7 +30,7 @@ body {
 
 .topbar {
   background: var(--navy);
-  color: #fff;
+  color: white;
   min-height: 72px;
 }
 
@@ -47,7 +47,6 @@ body {
 .topbar h1 {
   margin: 2px 0 0;
   font-size: 18px;
-  font-weight: 700;
 }
 
 .eyebrow {
@@ -121,7 +120,7 @@ textarea {
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: white;
   color: var(--text);
   font: inherit;
   outline: none;
@@ -140,8 +139,7 @@ textarea::placeholder {
 }
 
 .body-heading {
-  margin-top: 22px;
-  margin-bottom: 9px;
+  margin: 22px 0 9px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -154,7 +152,7 @@ textarea::placeholder {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px;
-  background: #fff;
+  background: white;
   outline: none;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -242,19 +240,18 @@ button,
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 11px 14px;
-  background: #fff;
+  background: white;
   color: var(--text);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
 }
 
 .primary {
   background: var(--blue);
   border-color: var(--blue);
-  color: #fff;
+  color: white;
 }
 
 .primary:hover {
@@ -267,16 +264,16 @@ button,
   border-color: #b9c7eb;
 }
 
-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .small-button {
   padding: 8px 12px;
   background: var(--blue);
   color: white;
   border-color: var(--blue);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .clear-button {
@@ -415,7 +412,7 @@ button:disabled {
   padding: 30px;
   border: 1px solid #e4eaf6;
   border-radius: 18px;
-  background: #fff;
+  background: white;
   box-shadow: 0 16px 45px rgba(26, 47, 91, 0.08);
 }
 
