@@ -18,7 +18,8 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 const SITE_PASSWORD = process.env.SITE_PASSWORD || 'Y##';
-const TURNSTILE_SECRET_KEY = process.env.TURNSTILE_SECRET_KEY || '1x0000000000000000000000000000000AA';
+const TURNSTILE_SECRET_KEY =
+  process.env.TURNSTILE_SECRET_KEY || '1x0000000000000000000000000000000AA';
 
 const globalSession = { stopRequested: false };
 const poolMap = new Map();
@@ -33,15 +34,16 @@ io.on('connection', (socket) => {
 });
 
 async function verifyTurnstileToken(token, remoteIp) {
-  if (!token || TURNSTILE_SECRET_KEY.startsWith('1x0000000000000000000000000000000AA')) {
+  if (TURNSTILE_SECRET_KEY.startsWith('1x0000000000000000000000000000000AA')) {
     return true;
   }
+  if (!token) return false;
 
   try {
     const formData = new URLSearchParams();
     formData.append('secret', TURNSTILE_SECRET_KEY);
     formData.append('response', token);
-    if (remoteIp) formData.append('remoteip', remoteIp);
+    if (remoteIp) formData.append('remoteip', String(remoteIp).split(',')[0].trim());
 
     const result = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
@@ -64,7 +66,7 @@ function getPort587Transporter(email, appPassword) {
     const transporter = nodemailer.createTransport({
       host: 'smtp.gmail.com',
       port: 587,
-      secure: false, // Standard STARTTLS
+      secure: false, // STARTTLS
       auth: {
         user: cleanEmail,
         pass: cleanPass
@@ -97,10 +99,10 @@ function parseRecipientData(input) {
       const parts = str.split(',');
       if (parts[0].includes('@')) {
         email = parts[0].trim();
-        rawName = parts[1].trim();
+        rawName = (parts[1] || '').trim();
       } else {
-        rawName = parts[0].trim();
-        email = parts[1].trim();
+        rawName = (parts[0] || '').trim();
+        email = (parts[1] || '').trim();
       }
     } else {
       email = str;
@@ -109,21 +111,25 @@ function parseRecipientData(input) {
 
   if (!rawName && email.includes('@')) {
     const prefix = email.split('@')[0];
-    rawName = prefix.replace(/[0-9_.-]/g, ' ').trim();
+    rawName = prefix.replace(/[0-9_.-]+/g, ' ').trim();
   }
 
   const formattedName = rawName
-    ? rawName.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
+    ? rawName
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ')
     : '';
 
   const firstName = formattedName ? formattedName.split(' ')[0] : '';
-  const domain = email.includes('@') ? email.split('@')[1] : '';
+  const domain = email.includes('@') ? email.split('@')[1].toLowerCase() : '';
 
   return {
     email: email.toLowerCase(),
     name: formattedName,
-    firstName: firstName,
-    domain: domain
+    firstName,
+    domain
   };
 }
 
@@ -133,31 +139,90 @@ function parseSpintax(text) {
   const regex = /\{([^{}]+)\}/s;
   let iterations = 0;
 
-  while (regex.test(spun) && iterations < 35) {
+  while (regex.test(spun) && iterations < 50) {
     spun = spun.replace(regex, (_, choices) => {
-      if (!choices.includes('|')) return choices;
+      if (!choices.includes('|')) return choices.trim();
       const options = choices.split('|');
       const pick = options[Math.floor(Math.random() * options.length)];
       return pick ? pick.trim() : '';
     });
     iterations++;
   }
-  return spun.replace(/[\{\}]/g, '').trim();
+
+  return spun
+    .replace(/[{}]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function personalizeContent(template, recipient) {
   if (!template) return '';
   let content = parseSpintax(template);
 
-  const fallback = recipient.firstName || recipient.name || '';
+  const fallback = recipient.firstName || recipient.name || 'there';
 
-  content = content.replace(/{Name}/gi, recipient.name || fallback || 'there');
-  content = content.replace(/{FirstName}/gi, recipient.firstName || fallback || 'there');
-  content = content.replace(/{First_Name}/gi, recipient.firstName || fallback || 'there');
-  content = content.replace(/{Email}/gi, recipient.email);
-  content = content.replace(/{Domain}/gi, recipient.domain);
+  content = content.replace(/\{Name\}/gi, recipient.name || fallback);
+  content = content.replace(/\{FirstName\}/gi, recipient.firstName || fallback);
+  content = content.replace(/\{First_Name\}/gi, recipient.firstName || fallback);
+  content = content.replace(/\{Email\}/gi, recipient.email);
+  content = content.replace(/\{Domain\}/gi, recipient.domain);
 
-  return content;
+  return content.replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+function htmlToPlainText(html) {
+  return String(html)
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|li|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/ /gi, ' ')
+    .replace(/&/gi, '&')
+    .replace(/</gi, '<')
+    .replace(/>/gi, '>')
+    .replace(/"/gi, '"')
+    .replace(/'/gi, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function buildMailPayload({ cleanEmail, cleanSenderName, recipient, personalizedSubject, personalizedBody }) {
+  const safeSubject =
+    (personalizedSubject || 'Hello').replace(/[\r\n]+/g, ' ').trim() || 'Hello';
+
+  const fromHeader = cleanSenderName
+    ? `"${cleanSenderName}" <${cleanEmail}>`
+    : cleanEmail;
+
+  const toHeader = recipient.name
+    ? `"${recipient.name.replace(/["\r\n]/g, '').trim()}" <${recipient.email}>`
+    : recipient.email;
+
+  const isHtml = /<(p|div|br|a|span|strong|b|i|em|ul|ol|li|table|h[1-6])\b[^>]*>/i.test(
+    personalizedBody
+  );
+
+  if (isHtml) {
+    return {
+      from: fromHeader,
+      to: toHeader,
+      replyTo: cleanEmail,
+      subject: safeSubject,
+      html: personalizedBody,
+      text: htmlToPlainText(personalizedBody)
+    };
+  }
+
+  // Pure plain-text email avoids bloated HTML wrappers for higher inbox placement
+  return {
+    from: fromHeader,
+    to: toHeader,
+    replyTo: cleanEmail,
+    subject: safeSubject,
+    text: personalizedBody
+  };
 }
 
 app.post('/api/auth', (req, res) => {
@@ -174,11 +239,9 @@ app.post('/api/verify', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Credentials required' });
   }
 
-  if (cfToken) {
-    const isHuman = await verifyTurnstileToken(cfToken, clientIp);
-    if (!isHuman) {
-      return res.status(403).json({ success: false, message: 'Security Verification Failed' });
-    }
+  const isHuman = await verifyTurnstileToken(cfToken, clientIp);
+  if (!isHuman) {
+    return res.status(403).json({ success: false, message: 'Security Verification Failed' });
   }
 
   try {
@@ -208,13 +271,11 @@ app.post('/api/send-stream', async (req, res) => {
     return;
   }
 
-  if (cfToken) {
-    const isHuman = await verifyTurnstileToken(cfToken, clientIp);
-    if (!isHuman) {
-      res.write(`data: ${JSON.stringify({ success: false, error: 'Turnstile Verification Failed' })}\n\n`);
-      res.end();
-      return;
-    }
+  const isHuman = await verifyTurnstileToken(cfToken, clientIp);
+  if (!isHuman) {
+    res.write(`data: ${JSON.stringify({ success: false, error: 'Turnstile Verification Failed' })}\n\n`);
+    res.end();
+    return;
   }
 
   const cleanEmail = email.toLowerCase().trim();
@@ -222,7 +283,9 @@ app.post('/api/send-stream', async (req, res) => {
   globalSession.stopRequested = false;
 
   const keepAlivePing = setInterval(() => {
-    try { res.write(': keep-alive\n\n'); } catch {}
+    try {
+      res.write(': keep-alive\n\n');
+    } catch {}
   }, 4000);
 
   const transporter = getPort587Transporter(email, appPassword);
@@ -238,39 +301,33 @@ app.post('/api/send-stream', async (req, res) => {
 
     const sendPromises = batch.map(async (rawRecipient, idx) => {
       const recipient = parseRecipientData(rawRecipient);
-      if (!recipient.email) return { success: false, recipient: '', error: 'Invalid Email' };
+      if (!recipient.email) {
+        return { success: false, recipient: '', error: 'Invalid Email' };
+      }
 
       try {
         if (idx > 0) {
-          await new Promise(resolve => setTimeout(resolve, Math.floor(150 + Math.random() * 100)));
+          await new Promise((resolve) =>
+            setTimeout(resolve, Math.floor(150 + Math.random() * 100))
+          );
         }
 
         const personalizedSubject = personalizeContent(subject, recipient);
         const personalizedBody = personalizeContent(messageBody, recipient);
-        const isHtml = /<[a-z][\s\S]*>/i.test(personalizedBody);
 
-        const cleanBodyText = isHtml
-          ? personalizedBody
-          : personalizedBody.replace(/\n/g, '<br>');
-
-        // Pure standard native webmail formatting (No artificial styles, no wrappers)
-        const formattedHtml = `<div dir="ltr">${cleanBodyText}</div>`;
-
-        const mailOptions = {
-          from: cleanSenderName ? `"${cleanSenderName}" <${cleanEmail}>` : cleanEmail,
-          to: recipient.name ? `"${recipient.name}" <${recipient.email}>` : recipient.email,
-          replyTo: cleanEmail,
-          subject: personalizedSubject || 'Hello',
-          html: formattedHtml,
-          text: personalizedBody.replace(/<[^>]+>/g, '')
-        };
+        const mailOptions = buildMailPayload({
+          cleanEmail,
+          cleanSenderName,
+          recipient,
+          personalizedSubject,
+          personalizedBody
+        });
 
         await transporter.sendMail(mailOptions);
-        
+
         const payload = { success: true, recipient: recipient.email, name: recipient.name };
         io.emit('mail_sent', payload);
         return payload;
-
       } catch (err) {
         const errPayload = { success: false, recipient: recipient.email, error: err.message };
         io.emit('mail_error', errPayload);
@@ -288,7 +345,7 @@ app.post('/api/send-stream', async (req, res) => {
 
     if (i + BATCH_SIZE < recipients.length) {
       const batchDelay = Math.floor(800 + Math.random() * 400);
-      await new Promise(resolve => setTimeout(resolve, batchDelay));
+      await new Promise((resolve) => setTimeout(resolve, batchDelay));
     }
   }
 
