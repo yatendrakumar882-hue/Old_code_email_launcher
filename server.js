@@ -46,8 +46,6 @@ const GENERIC_PREFIXES = new Set([
 
 const NATURAL_GREETINGS = ['Hi', 'Hello', 'Hey'];
 const NATURAL_SIGNOFFS = ['Best regards,', 'Thanks,', 'Warm regards,', 'Regards,'];
-
-// Common acronyms that should stay uppercase if written in caps
 const PRESERVE_UPPER = new Set(['SEO', 'URL', 'API', 'UI', 'UX', 'CRM', 'B2B', 'ROI', 'AI']);
 
 app.use(cors());
@@ -215,16 +213,57 @@ function parseSpintax(text) {
     .trim();
 }
 
-// Softens ALL-CAPS words and repeated punctuation to look more natural
-function softenSpammyFormatting(text) {
+// Rewrites high-trigger cold-outreach words/phrases into natural conversational wording
+function neutralizeSpamTriggers(text) {
   if (!text) return '';
-  return String(text)
+  let out = String(text);
+
+  // Soften repetitive cold SEO / quotation phrases that trigger Gmail spam classifiers
+  out = out.replace(
+    /not ranked on google(?:'s)? first page/gi,
+    () =>
+      pickRandom([
+        'currently missing out on top search visibility',
+        'hard to spot on the first page of search results',
+        'not showing up near the top of search results yet'
+      ])
+  );
+
+  out = out.replace(
+    /hasn['’]t reached google(?:'s)? first page in rank/gi,
+    () =>
+      pickRandom([
+        'could be getting much stronger search visibility',
+        'is still sitting below the top search results',
+        'has room to move up in search visibility'
+      ])
+  );
+
+  out = out.replace(
+    /\b(share|send|forward)\s+(the\s+)?(quotation|quote|seo details(?:\s+you)?|details)\s*(by email)?\b/gi,
+    () =>
+      pickRandom([
+        'send over a few quick notes here',
+        'share a brief overview with you',
+        'pass along a short breakdown'
+      ])
+  );
+
+  out = out.replace(
+    /\b(quotation|quote)\b/gi,
+    () => pickRandom(['quick overview', 'short breakdown', 'brief notes'])
+  );
+
+  // Soften ALL-CAPS shouting and repeated punctuation
+  out = out
     .replace(/!{2,}/g, '!')
     .replace(/\?{2,}/g, '?')
     .replace(/\b([A-Z]{4,})\b/g, (word) => {
       if (PRESERVE_UPPER.has(word)) return word;
       return word.charAt(0) + word.slice(1).toLowerCase();
     });
+
+  return out;
 }
 
 function personalizeContent(template, recipient) {
@@ -245,7 +284,8 @@ function personalizeContent(template, recipient) {
     .replace(/\{Domain\}/gi, recipient.domain)
     .replace(/\{Company\}/gi, recipient.company || recipient.domain);
 
-  return softenSpammyFormatting(parseSpintax(content));
+  content = parseSpintax(content);
+  return neutralizeSpamTriggers(content);
 }
 
 function htmlToPlainText(html) {
@@ -294,7 +334,7 @@ function buildMailPayload({
   pastedImage
 }) {
   const safeSubject =
-    (personalizedSubject || 'Quick question').replace(/[\r\n]+/g, ' ').trim() || 'Quick question';
+    (personalizedSubject || 'Quick note').replace(/[\r\n]+/g, ' ').trim() || 'Quick note';
 
   const fromHeader = cleanSenderName
     ? `"${cleanSenderName}" <${cleanEmail}>`
