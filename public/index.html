@@ -1,85 +1,204 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Secure Mail Console</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <section id="login-screen" class="login-screen">
-    <form id="login-form" class="login-card">
+  <section id="loginView" class="login-wrap">
+    <form id="loginForm" class="login-card">
       <div class="lock-icon">🔒</div>
-      <h1>Access Protected</h1>
-      <p>Enter the password to continue</p>
-      <input id="login-password" type="password" autocomplete="current-password" placeholder="Workspace password" required>
-      <button class="btn primary full" type="submit" id="login-btn">Sign in</button>
-      <p id="login-error" class="error" role="alert"></p>
+      <p class="eyebrow">MAIL OPERATIONS</p>
+      <h1>Secure Mail Console</h1>
+      <p class="muted">Enter your password to continue.</p>
+
+      <label for="loginPassword">Password</label>
+      <input
+        id="loginPassword"
+        type="password"
+        autocomplete="current-password"
+        required
+      >
+
+      <button class="primary full" type="submit">Log in</button>
+      <p id="loginMessage" class="status"></p>
     </form>
   </section>
 
-  <main id="app" class="hidden">
+  <div id="appView" class="hidden">
     <header class="topbar">
-      <div><small>MAIL OPERATIONS</small><h1>Secure Mail Console</h1></div>
-      <button id="logout-btn" class="btn light">Log out</button>
+      <div class="brand">
+        <span class="eyebrow">MAIL OPERATIONS</span>
+        <strong>Secure Mail Console</strong>
+      </div>
+      <button id="logoutBtn" class="secondary">Log out</button>
     </header>
 
-    <div class="layout">
-      <section class="card compose">
-        <div class="card-heading"><div><small>MESSAGE BUILDER</small><h2>Compose email</h2></div><span class="pill">Gmail SMTP</span></div>
-        <form id="compose-form">
-          <div class="two-col">
-            <label>Sender name<input id="sender-name" placeholder="Your name or business" required></label>
-            <label>Your Gmail<input id="sender-email" type="email" placeholder="you@gmail.com" required></label>
-            <label>Gmail App Password<input id="app-password" type="password" autocomplete="new-password" required></label>
-            <label>Email subject<input id="subject" maxlength="200" placeholder="Email subject" required></label>
+    <main class="layout">
+      <section class="panel composer">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">MESSAGE BUILDER</span>
+            <h2>Compose email</h2>
           </div>
-          <div class="body-head">
-            <label for="message-editor">Message body</label>
-            <div class="mode-buttons">
-              <button type="button" class="mode active" id="plain-mode">Plain Text</button>
-              <button type="button" class="mode" id="html-mode">HTML / Rich</button>
-            </div>
+          <span class="pill">Gmail SMTP</span>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="senderName">Sender name</label>
+            <input id="senderName" placeholder="Your name or business" maxlength="100">
           </div>
-          <div id="message-editor" class="editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write your message. You can paste text or an image here."></div>
-          <div class="editor-tools">
-            <button type="button" class="tool" id="insert-image">Add image</button>
-            <label class="resize-label">Selected image width <input id="image-width" type="range" min="80" max="700" value="420"><span id="width-label">420 px</span></label>
-            <input type="file" id="image-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+
+          <div class="field">
+            <label for="gmail">Your Gmail</label>
+            <input id="gmail" type="email" placeholder="you@gmail.com" autocomplete="username">
           </div>
-          <p class="hint">Paste a copied PNG/JPG directly into the message. Click an image to select it, then adjust its width. Images are included inline in the email.</p>
-          <label>Recipient email<input id="recipient" type="email" placeholder="person@example.com" required></label>
-          <label class="consent"><input id="consent" type="checkbox" required> I confirm this recipient has agreed to receive this email.</label>
-          <div class="actions">
-            <button type="submit" class="btn primary" id="send-btn">Send email</button>
-            <button type="button" class="btn light" id="verify-btn">Verify Gmail</button>
-            <button type="button" class="btn light" id="clear-btn">Clear</button>
+
+          <div class="field">
+            <label for="appPassword">Gmail App Password</label>
+            <input id="appPassword" type="password" placeholder="16-character App Password" autocomplete="off">
           </div>
-          <p id="compose-status" class="status" role="status">Ready.</p>
-        </form>
+
+          <div class="field">
+            <label for="subject">Email subject</label>
+            <input id="subject" placeholder="Email subject" maxlength="200">
+          </div>
+        </div>
+
+        <div class="editor-heading">
+          <label>Message body</label>
+          <div class="toggle">
+            <button type="button" id="plainMode" class="active">Rich text</button>
+          </div>
+        </div>
+
+        <div
+          id="messageEditor"
+          class="editor"
+          contenteditable="true"
+          role="textbox"
+          aria-label="Message body"
+          data-placeholder="Write your message here..."
+          spellcheck="true"
+        ></div>
+
+        <div class="image-tools">
+          <label class="secondary file-button">
+            Add image
+            <input
+              id="imagePicker"
+              type="file"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              hidden
+            >
+          </label>
+
+          <label for="imageWidth">Selected image width</label>
+          <input id="imageWidth" type="range" min="50" max="700" value="250">
+          <span id="widthValue">250 px</span>
+        </div>
+
+        <p class="help">
+          Paste a copied PNG/JPG directly into the message. Click an image
+          to select it, then adjust its width. Images are embedded in the email.
+        </p>
+
+        <div class="field recipient-field">
+          <label for="recipient">Recipient email</label>
+          <input id="recipient" type="email" placeholder="recipient@example.com">
+        </div>
+
+        <label class="consent">
+          <input id="consent" type="checkbox">
+          <span>I confirm this recipient has agreed to receive this email.</span>
+        </label>
+
+        <p class="help">
+          Send only to people who explicitly agreed to receive your messages.
+        </p>
+
+        <div class="actions">
+          <button id="sendBtn" class="primary">Send email</button>
+          <button id="stopBtn" class="secondary" disabled>Stop</button>
+          <button id="verifyBtn" class="secondary">Verify Gmail</button>
+          <button id="clearBtn" class="secondary">Clear</button>
+        </div>
+
+        <div id="sendMessage" class="status">Ready to send.</div>
       </section>
 
-      <aside class="right-column">
-        <section class="card">
-          <div class="card-heading"><div><small>RECIPIENT</small><h2>Delivery target</h2></div><span class="pill">One email</span></div>
-          <p class="hint">This version sends one recipient per action. Gmail acceptance does not guarantee Primary Inbox placement.</p>
-          <div class="mini-box"><strong id="recipient-preview">No recipient entered</strong></div>
-        </section>
-        <section class="card">
-          <div class="card-heading"><div><small>LIVE STATUS</small><h2>Progress monitor</h2></div><span class="pill" id="state-pill">Ready</span></div>
-          <div class="stats">
-            <div class="stat"><span>Attempted</span><strong id="stat-total">0</strong></div>
-            <div class="stat"><span>SMTP accepted</span><strong id="stat-accepted">0</strong></div>
-            <div class="stat"><span>Failed</span><strong id="stat-failed">0</strong></div>
-            <div class="stat"><span>Remaining</span><strong id="stat-remaining">0</strong></div>
+      <aside class="side-column">
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">RECIPIENT</span>
+              <h2>Recipient email</h2>
+            </div>
+            <span class="pill">One email</span>
           </div>
-          <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+
+          <p class="help">
+            One recipient per send action. SMTP acceptance does not guarantee Inbox placement.
+          </p>
+
+          <div id="recipientPreview" class="preview">
+            Recipient address will appear here.
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">LIVE STATUS</span>
+              <h2>Progress monitor</h2>
+            </div>
+            <span id="statusPill" class="pill">Ready</span>
+          </div>
+
+          <div class="stats">
+            <div class="stat">
+              <span>Attempted</span>
+              <strong id="attempted">0</strong>
+            </div>
+
+            <div class="stat">
+              <span>SMTP accepted</span>
+              <strong class="green" id="accepted">0</strong>
+            </div>
+
+            <div class="stat">
+              <span>Failed</span>
+              <strong class="red" id="failed">0</strong>
+            </div>
+
+            <div class="stat">
+              <span>Remaining</span>
+              <strong id="remaining">0</strong>
+            </div>
+          </div>
+
+          <div class="progress">
+            <span id="progressBar"></span>
+          </div>
+
           <h3>Individual email status</h3>
-          <div id="activity" class="activity">Results will appear here.</div>
+          <div id="detailStatus" class="detail">
+            Send results will appear here.
+          </div>
+
+          <p class="notice">
+            SMTP accepted means Gmail accepted the message for processing.
+            It does not guarantee Inbox placement.
+          </p>
         </section>
       </aside>
-    </div>
-  </main>
+    </main>
+  </div>
+
   <script src="/script.js" defer></script>
 </body>
 </html>
