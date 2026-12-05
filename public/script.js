@@ -138,7 +138,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Paste PNG / JPG / WebP / GIF image directly inside Message Body
   if (messageBody) {
     messageBody.addEventListener('paste', (e) => {
       const items = e.clipboardData?.items;
