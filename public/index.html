@@ -13,9 +13,11 @@
       <div class="eyebrow">MAIL OPERATIONS</div>
       <h1>Secure Mail Console</h1>
       <p>Enter your password to continue.</p>
+
       <form id="loginForm">
         <label for="loginPassword">Password</label>
-        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <input id="loginPassword" type="password"
+               autocomplete="current-password" required>
         <button class="primary" type="submit">Log in</button>
         <p id="loginMessage" class="message"></p>
       </form>
@@ -29,7 +31,7 @@
           <div class="eyebrow">MAIL OPERATIONS</div>
           <h1>Secure Mail Console</h1>
         </div>
-        <button id="logoutBtn" class="light-button">Log out</button>
+        <button id="logoutBtn" class="light-button" type="button">Log out</button>
       </div>
     </header>
 
@@ -69,7 +71,8 @@
         <div class="image-tools">
           <label class="light-button file-button">
             Add image
-            <input id="imageFile" type="file" accept="image/png,image/jpeg,image/gif" hidden>
+            <input id="imageFile" type="file"
+                   accept="image/png,image/jpeg,image/gif" hidden>
           </label>
           <label class="width-control">
             Selected image width
@@ -77,9 +80,9 @@
             <span id="imageWidthLabel">250 px</span>
           </label>
         </div>
+
         <p class="help">
-          Paste a PNG or JPG image into the message, or use Add image.
-          Click an image to select it and adjust its width. Images are embedded inline.
+          Paste an image or use Add image. Select an image to adjust its width.
         </p>
 
         <label class="consent-row">
@@ -89,10 +92,11 @@
         <p class="help">Send only to people who explicitly agreed to receive your messages.</p>
 
         <div class="button-row">
-          <button id="sendBtn" class="primary" type="button">➤ Send email</button>
+          <button id="sendBtn" class="primary" type="button">Send email</button>
           <button id="stopBtn" class="light-button" type="button" disabled>Stop</button>
           <button id="verifyBtn" class="light-button" type="button">Verify Gmail</button>
         </div>
+
         <button id="clearBtn" class="light-button clear-button" type="button">Clear</button>
         <div id="composeMessage" class="status-message">Ready to send.</div>
       </section>
@@ -106,6 +110,7 @@
             </div>
             <span class="pill">One email per send</span>
           </div>
+
           <p class="help">Enter one email address belonging to a person who agreed to receive this message.</p>
           <label for="recipient">Recipient email</label>
           <textarea id="recipient" rows="7" placeholder="recipient@example.com"></textarea>
