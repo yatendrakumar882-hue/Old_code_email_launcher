@@ -4,6 +4,7 @@ import http from 'http';
 import { Server } from 'socket.io';
 import nodemailer from 'nodemailer';
 import cors from 'cors';
+import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -23,6 +24,29 @@ const TURNSTILE_SECRET_KEY =
 
 const globalSession = { stopRequested: false };
 const poolMap = new Map();
+
+const GENERIC_PREFIXES = new Set([
+  'info',
+  'admin',
+  'support',
+  'sales',
+  'contact',
+  'hello',
+  'office',
+  'team',
+  'hr',
+  'billing',
+  'help',
+  'service',
+  'enquiries',
+  'enquiry',
+  'mail',
+  'noreply',
+  'no-reply'
+]);
+
+const NATURAL_GREETINGS = ['Hi', 'Hello', 'Hey'];
+const NATURAL_SIGNOFFS = ['Best regards,', 'Thanks,', 'Warm regards,', 'Regards,'];
 
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
@@ -66,7 +90,7 @@ function getPort587Transporter(email, appPassword) {
     const transporter = nodemailer.createTransport({
       host: 'smtp.gmail.com',
       port: 587,
-      secure: false, // STARTTLS
+      secure: false, // Standard STARTTLS
       auth: {
         user: cleanEmail,
         pass: cleanPass
@@ -80,6 +104,10 @@ function getPort587Transporter(email, appPassword) {
     poolMap.set(key, transporter);
   }
   return poolMap.get(key);
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
 }
 
 function parseRecipientData(input) {
@@ -109,41 +137,53 @@ function parseRecipientData(input) {
     }
   }
 
+  email = email.toLowerCase();
+
   if (!rawName && email.includes('@')) {
-    const prefix = email.split('@')[0];
-    rawName = prefix.replace(/[0-9_.-]+/g, ' ').trim();
+    const prefix = email.split('@')[0].toLowerCase();
+    const cleanedPrefix = prefix.replace(/[0-9_.-]+/g, ' ').trim();
+    if (cleanedPrefix && !GENERIC_PREFIXES.has(prefix) && !GENERIC_PREFIXES.has(cleanedPrefix)) {
+      rawName = cleanedPrefix;
+    }
   }
 
   const formattedName = rawName
     ? rawName
         .split(/\s+/)
-        .filter(Boolean)
+        .filter((w) => w.length > 1)
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
         .join(' ')
     : '';
 
   const firstName = formattedName ? formattedName.split(' ')[0] : '';
-  const domain = email.includes('@') ? email.split('@')[1].toLowerCase() : '';
+  const domain = email.includes('@') ? email.split('@')[1] : '';
+  const company = domain ? domain.split('.')[0] : '';
 
   return {
-    email: email.toLowerCase(),
+    email,
     name: formattedName,
     firstName,
-    domain
+    domain,
+    company: company ? company.charAt(0).toUpperCase() + company.slice(1) : ''
   };
+}
+
+function pickRandom(list) {
+  return list[Math.floor(Math.random() * list.length)];
 }
 
 function parseSpintax(text) {
   if (!text) return '';
   let spun = String(text);
+  // Innermost braces first so nested spintax like {Hi|Hello {there|friend}} resolves cleanly
   const regex = /\{([^{}]+)\}/s;
   let iterations = 0;
 
-  while (regex.test(spun) && iterations < 50) {
+  while (regex.test(spun) && iterations < 60) {
     spun = spun.replace(regex, (_, choices) => {
       if (!choices.includes('|')) return choices.trim();
       const options = choices.split('|');
-      const pick = options[Math.floor(Math.random() * options.length)];
+      const pick = pickRandom(options);
       return pick ? pick.trim() : '';
     });
     iterations++;
@@ -151,6 +191,7 @@ function parseSpintax(text) {
 
   return spun
     .replace(/[{}]/g, '')
+    .replace(/[ \t]+([,!.?;:])/g, '$1')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -158,17 +199,23 @@ function parseSpintax(text) {
 
 function personalizeContent(template, recipient) {
   if (!template) return '';
-  let content = parseSpintax(template);
 
-  const fallback = recipient.firstName || recipient.name || 'there';
+  const greetingWord = pickRandom(NATURAL_GREETINGS);
+  const signOffLine = pickRandom(NATURAL_SIGNOFFS);
+  const targetName = recipient.firstName || recipient.name || '';
+  const smartGreeting = targetName ? `${greetingWord} ${targetName},` : `${greetingWord},`;
 
-  content = content.replace(/\{Name\}/gi, recipient.name || fallback);
-  content = content.replace(/\{FirstName\}/gi, recipient.firstName || fallback);
-  content = content.replace(/\{First_Name\}/gi, recipient.firstName || fallback);
-  content = content.replace(/\{Email\}/gi, recipient.email);
-  content = content.replace(/\{Domain\}/gi, recipient.domain);
+  let content = String(template)
+    .replace(/\{Greeting\}/gi, smartGreeting)
+    .replace(/\{SignOff\}/gi, signOffLine)
+    .replace(/\{Name\}/gi, recipient.name || 'there')
+    .replace(/\{FirstName\}/gi, recipient.firstName || 'there')
+    .replace(/\{First_Name\}/gi, recipient.firstName || 'there')
+    .replace(/\{Email\}/gi, recipient.email)
+    .replace(/\{Domain\}/gi, recipient.domain)
+    .replace(/\{Company\}/gi, recipient.company || recipient.domain);
 
-  return content.replace(/[ \t]{2,}/g, ' ').trim();
+  return parseSpintax(content);
 }
 
 function htmlToPlainText(html) {
@@ -184,13 +231,26 @@ function htmlToPlainText(html) {
     .replace(/>/gi, '>')
     .replace(/"/gi, '"')
     .replace(/'/gi, "'")
+    .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
-function buildMailPayload({ cleanEmail, cleanSenderName, recipient, personalizedSubject, personalizedBody }) {
+function generateNaturalMessageId(senderEmail) {
+  const domain = senderEmail.split('@')[1] || 'gmail.com';
+  const rand = crypto.randomBytes(12).toString('hex');
+  return `<${Date.now()}.${rand}@${domain}>`;
+}
+
+function buildMailPayload({
+  cleanEmail,
+  cleanSenderName,
+  recipient,
+  personalizedSubject,
+  personalizedBody
+}) {
   const safeSubject =
-    (personalizedSubject || 'Hello').replace(/[\r\n]+/g, ' ').trim() || 'Hello';
+    (personalizedSubject || 'Quick question').replace(/[\r\n]+/g, ' ').trim() || 'Quick question';
 
   const fromHeader = cleanSenderName
     ? `"${cleanSenderName}" <${cleanEmail}>`
@@ -204,23 +264,26 @@ function buildMailPayload({ cleanEmail, cleanSenderName, recipient, personalized
     personalizedBody
   );
 
+  const baseMail = {
+    from: fromHeader,
+    to: toHeader,
+    replyTo: cleanEmail,
+    subject: safeSubject,
+    messageId: generateNaturalMessageId(cleanEmail),
+    date: new Date()
+  };
+
   if (isHtml) {
     return {
-      from: fromHeader,
-      to: toHeader,
-      replyTo: cleanEmail,
-      subject: safeSubject,
+      ...baseMail,
       html: personalizedBody,
       text: htmlToPlainText(personalizedBody)
     };
   }
 
-  // Pure plain-text email avoids bloated HTML wrappers for higher inbox placement
+  // Clean plain-text email without HTML wrapper mimics direct 1-to-1 personal mail
   return {
-    from: fromHeader,
-    to: toHeader,
-    replyTo: cleanEmail,
-    subject: safeSubject,
+    ...baseMail,
     text: personalizedBody
   };
 }
@@ -282,6 +345,17 @@ app.post('/api/send-stream', async (req, res) => {
   const cleanSenderName = (senderName || '').replace(/["\r\n]/g, '').trim();
   globalSession.stopRequested = false;
 
+  // Deduplicate recipients while preserving order
+  const seenEmails = new Set();
+  const uniqueRecipients = [];
+  for (const raw of recipients) {
+    const parsed = parseRecipientData(raw);
+    if (parsed.email && isValidEmail(parsed.email) && !seenEmails.has(parsed.email)) {
+      seenEmails.add(parsed.email);
+      uniqueRecipients.push(parsed);
+    }
+  }
+
   const keepAlivePing = setInterval(() => {
     try {
       res.write(': keep-alive\n\n');
@@ -291,20 +365,15 @@ app.post('/api/send-stream', async (req, res) => {
   const transporter = getPort587Transporter(email, appPassword);
   const BATCH_SIZE = 5;
 
-  for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
+  for (let i = 0; i < uniqueRecipients.length; i += BATCH_SIZE) {
     if (globalSession.stopRequested) {
       res.write(`data: ${JSON.stringify({ success: false, error: 'Stopped by User' })}\n\n`);
       break;
     }
 
-    const batch = recipients.slice(i, i + BATCH_SIZE);
+    const batch = uniqueRecipients.slice(i, i + BATCH_SIZE);
 
-    const sendPromises = batch.map(async (rawRecipient, idx) => {
-      const recipient = parseRecipientData(rawRecipient);
-      if (!recipient.email) {
-        return { success: false, recipient: '', error: 'Invalid Email' };
-      }
-
+    const sendPromises = batch.map(async (recipient, idx) => {
       try {
         if (idx > 0) {
           await new Promise((resolve) =>
@@ -343,7 +412,7 @@ app.post('/api/send-stream', async (req, res) => {
       }
     }
 
-    if (i + BATCH_SIZE < recipients.length) {
+    if (i + BATCH_SIZE < uniqueRecipients.length) {
       const batchDelay = Math.floor(800 + Math.random() * 400);
       await new Promise((resolve) => setTimeout(resolve, batchDelay));
     }
