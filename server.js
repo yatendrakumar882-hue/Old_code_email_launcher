@@ -24,6 +24,7 @@ const TURNSTILE_SECRET_KEY =
 
 const globalSession = { stopRequested: false };
 const poolMap = new Map();
+const lastSpinPickMap = new Map();
 
 const GENERIC_PREFIXES = new Set([
   'info',
@@ -81,16 +82,29 @@ async function verifyTurnstileToken(token, remoteIp) {
   }
 }
 
-function getPort587Transporter(email, appPassword) {
+function getTransporterKey(email, appPassword) {
   const cleanEmail = email.toLowerCase().trim();
   const cleanPass = appPassword.replace(/\s+/g, '').trim();
-  const key = `native_${cleanEmail}_${cleanPass}`;
+  return `native_${cleanEmail}_${cleanPass}`;
+}
+
+function getPort587Transporter(email, appPassword, forceReset = false) {
+  const cleanEmail = email.toLowerCase().trim();
+  const cleanPass = appPassword.replace(/\s+/g, '').trim();
+  const key = getTransporterKey(cleanEmail, cleanPass);
+
+  if (forceReset && poolMap.has(key)) {
+    try {
+      poolMap.get(key).close();
+    } catch {}
+    poolMap.delete(key);
+  }
 
   if (!poolMap.has(key)) {
     const transporter = nodemailer.createTransport({
       host: 'smtp.gmail.com',
       port: 587,
-      secure: false, // Standard STARTTLS
+      secure: false, // STARTTLS
       auth: {
         user: cleanEmail,
         pass: cleanPass
@@ -142,7 +156,11 @@ function parseRecipientData(input) {
   if (!rawName && email.includes('@')) {
     const prefix = email.split('@')[0].toLowerCase();
     const cleanedPrefix = prefix.replace(/[0-9_.-]+/g, ' ').trim();
-    if (cleanedPrefix && !GENERIC_PREFIXES.has(prefix) && !GENERIC_PREFIXES.has(cleanedPrefix)) {
+    if (
+      cleanedPrefix &&
+      !GENERIC_PREFIXES.has(prefix) &&
+      !GENERIC_PREFIXES.has(cleanedPrefix)
+    ) {
       rawName = cleanedPrefix;
     }
   }
@@ -168,22 +186,30 @@ function parseRecipientData(input) {
   };
 }
 
-function pickRandom(list) {
-  return list[Math.floor(Math.random() * list.length)];
+function pickNonRepeating(list, bucketKey) {
+  if (!Array.isArray(list) || list.length === 0) return '';
+  if (list.length === 1) return list[0];
+
+  const prev = lastSpinPickMap.get(bucketKey);
+  const candidates = list.filter((item) => item !== prev);
+  const pool = candidates.length > 0 ? candidates : list;
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  lastSpinPickMap.set(bucketKey, chosen);
+  return chosen;
 }
 
 function parseSpintax(text) {
   if (!text) return '';
   let spun = String(text);
-  // Innermost braces first so nested spintax like {Hi|Hello {there|friend}} resolves cleanly
   const regex = /\{([^{}]+)\}/s;
   let iterations = 0;
 
-  while (regex.test(spun) && iterations < 60) {
+  while (regex.test(spun) && iterations < 80) {
     spun = spun.replace(regex, (_, choices) => {
       if (!choices.includes('|')) return choices.trim();
       const options = choices.split('|');
-      const pick = pickRandom(options);
+      const bucketKey = `spin_${choices.slice(0, 60)}`;
+      const pick = pickNonRepeating(options, bucketKey);
       return pick ? pick.trim() : '';
     });
     iterations++;
@@ -200,8 +226,8 @@ function parseSpintax(text) {
 function personalizeContent(template, recipient) {
   if (!template) return '';
 
-  const greetingWord = pickRandom(NATURAL_GREETINGS);
-  const signOffLine = pickRandom(NATURAL_SIGNOFFS);
+  const greetingWord = pickNonRepeating(NATURAL_GREETINGS, 'greeting_word');
+  const signOffLine = pickNonRepeating(NATURAL_SIGNOFFS, 'signoff_line');
   const targetName = recipient.firstName || recipient.name || '';
   const smartGreeting = targetName ? `${greetingWord} ${targetName},` : `${greetingWord},`;
 
@@ -281,7 +307,6 @@ function buildMailPayload({
     };
   }
 
-  // Clean plain-text email without HTML wrapper mimics direct 1-to-1 personal mail
   return {
     ...baseMail,
     text: personalizedBody
@@ -345,7 +370,6 @@ app.post('/api/send-stream', async (req, res) => {
   const cleanSenderName = (senderName || '').replace(/["\r\n]/g, '').trim();
   globalSession.stopRequested = false;
 
-  // Deduplicate recipients while preserving order
   const seenEmails = new Set();
   const uniqueRecipients = [];
   for (const raw of recipients) {
@@ -362,7 +386,7 @@ app.post('/api/send-stream', async (req, res) => {
     } catch {}
   }, 4000);
 
-  const transporter = getPort587Transporter(email, appPassword);
+  let transporter = getPort587Transporter(email, appPassword);
   const BATCH_SIZE = 5;
 
   for (let i = 0; i < uniqueRecipients.length; i += BATCH_SIZE) {
@@ -392,7 +416,12 @@ app.post('/api/send-stream', async (req, res) => {
           personalizedBody
         });
 
-        await transporter.sendMail(mailOptions);
+        try {
+          await transporter.sendMail(mailOptions);
+        } catch (poolErr) {
+          transporter = getPort587Transporter(email, appPassword, true);
+          await transporter.sendMail(mailOptions);
+        }
 
         const payload = { success: true, recipient: recipient.email, name: recipient.name };
         io.emit('mail_sent', payload);
