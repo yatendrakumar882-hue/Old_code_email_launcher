@@ -2,12 +2,10 @@
 {
   "name": "secure-mail-console",
   "version": "1.0.0",
-  "description": "Secure email console with authenticated SMTP sending",
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
+    "start": "node server.js"
   },
   "engines": {
     "node": ">=20"
