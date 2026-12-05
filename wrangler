@@ -1,4 +1,7 @@
-# Optional Wrangler configuration (not used by Vercel)
+
+# Optional Wrangler configuration.
+# This file is not used by Vercel.
+
 name = "secure-mail-console-placeholder"
 main = "worker"
 compatibility_date = "2026-12-01"
