@@ -24,30 +24,6 @@ const TURNSTILE_SECRET_KEY =
 const globalSession = { stopRequested: false };
 const poolMap = new Map();
 
-const GENERIC_PREFIXES = new Set([
-  'info',
-  'admin',
-  'support',
-  'sales',
-  'contact',
-  'hello',
-  'office',
-  'team',
-  'hr',
-  'billing',
-  'help',
-  'service',
-  'enquiries',
-  'enquiry',
-  'mail',
-  'noreply',
-  'no-reply'
-]);
-
-const NATURAL_GREETINGS = ['Hi', 'Hello', 'Hey'];
-const NATURAL_SIGNOFFS = ['Best regards,', 'Thanks,', 'Warm regards,', 'Regards,'];
-const PRESERVE_UPPER = new Set(['SEO', 'URL', 'API', 'UI', 'UX', 'CRM', 'B2B', 'ROI', 'AI']);
-
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
@@ -152,41 +128,26 @@ function parseRecipientData(input) {
   email = email.toLowerCase();
 
   if (!rawName && email.includes('@')) {
-    const prefix = email.split('@')[0].toLowerCase();
-    const cleanedPrefix = prefix.replace(/[0-9_.-]+/g, ' ').trim();
-    if (
-      cleanedPrefix &&
-      !GENERIC_PREFIXES.has(prefix) &&
-      !GENERIC_PREFIXES.has(cleanedPrefix)
-    ) {
-      rawName = cleanedPrefix;
-    }
+    const prefix = email.split('@')[0];
+    rawName = prefix.replace(/[0-9_.-]/g, ' ').trim();
   }
 
   const formattedName = rawName
     ? rawName
         .split(/\s+/)
-        .filter((w) => w.length > 1)
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
         .join(' ')
     : '';
 
   const firstName = formattedName ? formattedName.split(' ')[0] : '';
   const domain = email.includes('@') ? email.split('@')[1] : '';
-  const company = domain ? domain.split('.')[0] : '';
 
   return {
     email,
     name: formattedName,
     firstName,
-    domain,
-    company: company ? company.charAt(0).toUpperCase() + company.slice(1) : ''
+    domain
   };
-}
-
-function pickRandom(list) {
-  if (!Array.isArray(list) || list.length === 0) return '';
-  return list[Math.floor(Math.random() * list.length)];
 }
 
 function parseSpintax(text) {
@@ -195,97 +156,32 @@ function parseSpintax(text) {
   const regex = /\{([^{}]+)\}/s;
   let iterations = 0;
 
-  while (regex.test(spun) && iterations < 80) {
+  while (regex.test(spun) && iterations < 50) {
     spun = spun.replace(regex, (_, choices) => {
-      if (!choices.includes('|')) return choices.trim();
+      if (!choices.includes('|')) return choices;
       const options = choices.split('|');
-      const pick = pickRandom(options);
-      return pick ? pick.trim() : '';
+      const pick = options[Math.floor(Math.random() * options.length)];
+      return pick !== undefined ? pick : '';
     });
     iterations++;
   }
 
-  return spun
-    .replace(/[{}]/g, '')
-    .replace(/[ \t]+([,!.?;:])/g, '$1')
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-// Rewrites high-trigger cold-outreach words/phrases into natural conversational wording
-function neutralizeSpamTriggers(text) {
-  if (!text) return '';
-  let out = String(text);
-
-  // Soften repetitive cold SEO / quotation phrases that trigger Gmail spam classifiers
-  out = out.replace(
-    /not ranked on google(?:'s)? first page/gi,
-    () =>
-      pickRandom([
-        'currently missing out on top search visibility',
-        'hard to spot on the first page of search results',
-        'not showing up near the top of search results yet'
-      ])
-  );
-
-  out = out.replace(
-    /hasn['’]t reached google(?:'s)? first page in rank/gi,
-    () =>
-      pickRandom([
-        'could be getting much stronger search visibility',
-        'is still sitting below the top search results',
-        'has room to move up in search visibility'
-      ])
-  );
-
-  out = out.replace(
-    /\b(share|send|forward)\s+(the\s+)?(quotation|quote|seo details(?:\s+you)?|details)\s*(by email)?\b/gi,
-    () =>
-      pickRandom([
-        'send over a few quick notes here',
-        'share a brief overview with you',
-        'pass along a short breakdown'
-      ])
-  );
-
-  out = out.replace(
-    /\b(quotation|quote)\b/gi,
-    () => pickRandom(['quick overview', 'short breakdown', 'brief notes'])
-  );
-
-  // Soften ALL-CAPS shouting and repeated punctuation
-  out = out
-    .replace(/!{2,}/g, '!')
-    .replace(/\?{2,}/g, '?')
-    .replace(/\b([A-Z]{4,})\b/g, (word) => {
-      if (PRESERVE_UPPER.has(word)) return word;
-      return word.charAt(0) + word.slice(1).toLowerCase();
-    });
-
-  return out;
+  return spun.replace(/[{}]/g, '');
 }
 
 function personalizeContent(template, recipient) {
   if (!template) return '';
+  let content = parseSpintax(template);
 
-  const greetingWord = pickRandom(NATURAL_GREETINGS);
-  const signOffLine = pickRandom(NATURAL_SIGNOFFS);
-  const targetName = recipient.firstName || recipient.name || '';
-  const smartGreeting = targetName ? `${greetingWord} ${targetName},` : `${greetingWord},`;
+  const fallback = recipient.firstName || recipient.name || '';
 
-  let content = String(template)
-    .replace(/\{Greeting\}/gi, smartGreeting)
-    .replace(/\{SignOff\}/gi, signOffLine)
-    .replace(/\{Name\}/gi, recipient.name || 'there')
-    .replace(/\{FirstName\}/gi, recipient.firstName || 'there')
-    .replace(/\{First_Name\}/gi, recipient.firstName || 'there')
-    .replace(/\{Email\}/gi, recipient.email)
-    .replace(/\{Domain\}/gi, recipient.domain)
-    .replace(/\{Company\}/gi, recipient.company || recipient.domain);
+  content = content.replace(/\{Name\}/gi, recipient.name || fallback || 'there');
+  content = content.replace(/\{FirstName\}/gi, recipient.firstName || fallback || 'there');
+  content = content.replace(/\{First_Name\}/gi, recipient.firstName || fallback || 'there');
+  content = content.replace(/\{Email\}/gi, recipient.email);
+  content = content.replace(/\{Domain\}/gi, recipient.domain);
 
-  content = parseSpintax(content);
-  return neutralizeSpamTriggers(content);
+  return content;
 }
 
 function htmlToPlainText(html) {
@@ -301,8 +197,6 @@ function htmlToPlainText(html) {
     .replace(/>/gi, '>')
     .replace(/"/gi, '"')
     .replace(/'/gi, "'")
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
@@ -334,7 +228,7 @@ function buildMailPayload({
   pastedImage
 }) {
   const safeSubject =
-    (personalizedSubject || 'Quick note').replace(/[\r\n]+/g, ' ').trim() || 'Quick note';
+    (personalizedSubject || 'Hello').replace(/[\r\n]+/g, ' ');
 
   const fromHeader = cleanSenderName
     ? `"${cleanSenderName}" <${cleanEmail}>`
@@ -345,9 +239,7 @@ function buildMailPayload({
     : recipient.email;
 
   const parsedImg = parseDataUrlImage(pastedImage);
-  const isHtml = /<(p|div|br|a|span|strong|b|i|em|ul|ol|li|table|h[1-6])\b[^>]*>/i.test(
-    personalizedBody
-  );
+  const isHtml = /<[a-z][\s\S]*>/i.test(personalizedBody);
 
   if (parsedImg) {
     const cid = `pasted-img-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -387,11 +279,14 @@ function buildMailPayload({
     };
   }
 
+  const formattedHtml = `<div dir="ltr">${personalizedBody.replace(/\n/g, '<br>')}</div>`;
+
   return {
     from: fromHeader,
     to: toHeader,
     replyTo: cleanEmail,
     subject: safeSubject,
+    html: formattedHtml,
     text: personalizedBody
   };
 }
