@@ -6,6 +6,8 @@ import random
 import re
 import smtplib
 import time
+import urllib.parse
+import urllib.request
 import uuid
 from email import encoders
 from email.mime.base import MIMEBase
@@ -13,7 +15,6 @@ from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
-import requests
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -40,19 +41,19 @@ def verify_turnstile_token(token, remote_ip):
         return True
 
     try:
-        payload = {
-            "secret": TURNSTILE_SECRET_KEY,
-            "response": token,
-        }
+        form_data = {"secret": TURNSTILE_SECRET_KEY, "response": token}
         if remote_ip:
-            payload["remoteip"] = str(remote_ip).split(",")[0].strip()
+            form_data["remoteip"] = str(remote_ip).split(",")[0].strip()
 
-        resp = requests.post(
+        encoded = urllib.parse.urlencode(form_data).encode("utf-8")
+        req = urllib.request.Request(
             "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-            data=payload,
-            timeout=10,
+            data=encoded,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
         )
-        data = resp.json()
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
         return bool(data.get("success"))
     except Exception:
         return False
