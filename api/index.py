@@ -17,16 +17,7 @@ from email.mime.text import MIMEText
 
 from flask import Flask, Response, jsonify, request, stream_with_context
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
-STATIC_DIR = os.path.join(BASE_DIR, "static")
-
-app = Flask(
-    __name__,
-    template_folder=TEMPLATES_DIR,
-    static_folder=STATIC_DIR,
-    static_url_path="/static",
-)
+app = Flask(__name__)
 application = app
 
 SITE_PASSWORD = (os.environ.get("SITE_PASSWORD") or "Y##").strip()
@@ -46,21 +37,6 @@ def is_dummy_turnstile():
         or TURNSTILE_SECRET_KEY.startswith("1x0000000000000000000000000000000AA")
         or TURNSTILE_SITE_KEY.startswith("1x00000000000000000000AA")
     )
-
-
-def html_response(filename="index.html", status=200):
-    filepath = os.path.join(TEMPLATES_DIR, filename)
-    try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            content = f.read()
-    except Exception as e:
-        content = f"<!DOCTYPE html><html><body><h3>Error loading page</h3><p>{str(e)}</p></body></html>"
-        status = 500
-    resp = Response(content, status=status)
-    resp.headers["Content-Type"] = "text/html; charset=utf-8"
-    resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    return resp
 
 
 def verify_turnstile(token, remote_ip):
@@ -265,12 +241,6 @@ def connect_smtp(user, pwd):
     return s
 
 
-@app.route("/")
-@app.route("/index.html")
-def index():
-    return html_response("index.html", 200)
-
-
 @app.get("/api/config")
 def config():
     return jsonify({
@@ -410,15 +380,3 @@ def send_stream():
             "X-Accel-Buffering": "no",
         },
     )
-
-
-@app.route("/<path:path>")
-def catch_all(path):
-    if path.startswith("api/"):
-        return jsonify({"success": False, "error": "Not found"}), 404
-    return html_response("index.html", 200)
-
-
-@app.errorhandler(404)
-def on_404(_err):
-    return html_response("index.html", 200)
