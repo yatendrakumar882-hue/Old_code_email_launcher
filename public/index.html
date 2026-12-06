@@ -496,14 +496,16 @@ jane@example.com"></textarea>
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, appPassword })
           });
-          const vOut = await vRes.json();
+          const vText = await vRes.text();
+          let vOut = null;
+          try { vOut = JSON.parse(vText); } catch { throw new Error(vText.slice(0, 80) || "Verify failed"); }
           if (!vOut || !vOut.success) {
             alert((vOut && vOut.message) || "SMTP verification failed.");
             statusTxt.textContent = "Ready to send";
             return;
           }
 
-          const resp = await fetch("/api/send_stream", {
+          const resp = await fetch("/api/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -511,7 +513,9 @@ jane@example.com"></textarea>
               pastedImage: pastedImg, recipients: list
             })
           });
-          const data = await resp.json();
+          const rawText = await resp.text();
+          let data = null;
+          try { data = JSON.parse(rawText); } catch { throw new Error(rawText.slice(0, 80) || ("HTTP " + resp.status)); }
           if (!resp.ok || !data || !data.success) {
             throw new Error((data && data.message) || ("Send HTTP " + resp.status));
           }
