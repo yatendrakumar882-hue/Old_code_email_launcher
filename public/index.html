@@ -480,8 +480,8 @@ jane@example.com"></textarea>
         stSent.textContent = sent;
         stFailed.textContent = failed;
         stRem.textContent = Math.max(0, total - (sent + failed));
-        progBar.style.width = Math.min(100, Math.round(((sent + failed) / total) * 100)) + "%";
-        if (msg && sending && !stopped) statusTxt.textContent = msg;
+        progBar.style.width = Math.min(100, Math.round(((sent + failed) / Math.max(1, total)) * 100)) + "%";
+        if (msg) statusTxt.textContent = msg;
       }
 
       function resetBtns() {
@@ -518,7 +518,7 @@ jane@example.com"></textarea>
         stFailed.textContent = "0";
         stRem.textContent = list.length;
         progBar.style.width = "0%";
-        statusTxt.textContent = "Sending emails...";
+        statusTxt.textContent = "Verifying & sending emails...";
 
         let sent = 0, failed = 0;
         try {
@@ -541,37 +541,17 @@ jane@example.com"></textarea>
               pastedImage: pastedImg, recipients: list, cfToken
             })
           });
-          if (!resp.ok) throw new Error("Stream failed");
-
-          const reader = resp.body.getReader();
-          const dec = new TextDecoder();
-          let buf = "", doneFlag = false;
-
-          while (!doneFlag && !stopped) {
-            const step = await reader.read();
-            if (step.done) break;
-            buf += dec.decode(step.value, { stream: true });
-            const parts = buf.split("\n\n");
-            buf = parts.pop() || "";
-
-            for (const p of parts) {
-              for (const line of p.split("\n")) {
-                const tr = line.trim();
-                if (tr.indexOf("data: ") === 0) {
-                  const raw = tr.slice(6).trim();
-                  if (raw === "[DONE]") { doneFlag = true; break; }
-                  try {
-                    const ev = JSON.parse(raw);
-                    if (ev.success) { sent++; updateStats(sent, failed, list.length, "Sent: " + ev.recipient); }
-                    else if (ev.recipient) { failed++; updateStats(sent, failed, list.length, "Failed: " + ev.recipient); }
-                  } catch {}
-                }
-              }
-            }
+          const data = await resp.json();
+          if (!resp.ok || !data || !data.success) {
+            throw new Error((data && data.message) || ("Send HTTP " + resp.status));
           }
-          statusTxt.textContent = stopped ? "Stopped by user." : "Completed!";
-          if (!stopped) alert("Completed! Sent: " + sent + ", Failed: " + failed);
+
+          sent = Number(data.sent || 0);
+          failed = Number(data.failed || 0);
+          updateStats(sent, failed, list.length, "Completed!");
+          alert("Completed! Sent: " + sent + ", Failed: " + failed);
         } catch (err) {
+          statusTxt.textContent = "Failed";
           alert("Connection error: " + (err && err.message ? err.message : "Failed"));
         } finally {
           resetBtns();
