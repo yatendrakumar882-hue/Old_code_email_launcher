@@ -18,11 +18,14 @@ from email.mime.text import MIMEText
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
+
 app = Flask(
     __name__,
-    static_folder=os.path.join(BASE_DIR, "static"),
+    static_folder=STATIC_DIR,
     static_url_path="/static",
-    template_folder=os.path.join(BASE_DIR, "templates"),
+    template_folder=TEMPLATES_DIR,
 )
 
 SITE_PASSWORD = os.environ.get("SITE_PASSWORD", "Y##")
@@ -36,12 +39,12 @@ def verify_turnstile(token, remote_ip):
     if not token or TURNSTILE_SECRET_KEY.startswith("1x0000000000000000000000000000000AA"):
         return True
     try:
-        data = {"secret": TURNSTILE_SECRET_KEY, "response": token}
+        payload = {"secret": TURNSTILE_SECRET_KEY, "response": token}
         if remote_ip:
-            data["remoteip"] = str(remote_ip).split(",")[0].strip()
+            payload["remoteip"] = str(remote_ip).split(",")[0].strip()
         req = urllib.request.Request(
             "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-            data=urllib.parse.urlencode(data).encode("utf-8"),
+            data=urllib.parse.urlencode(payload).encode("utf-8"),
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             method="POST",
         )
