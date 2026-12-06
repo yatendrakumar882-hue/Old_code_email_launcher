@@ -1,13 +1,10 @@
 import base64
 import email.utils
 import json
-import os
 import random
 import re
 import smtplib
 import time
-import urllib.parse
-import urllib.request
 import uuid
 from email import encoders
 from email.mime.base import MIMEBase
@@ -18,14 +15,6 @@ from flask import Flask, Response, request, stream_with_context
 
 app = Flask(__name__)
 application = app
-
-TURNSTILE_SITE_KEY = (
-    os.environ.get("TURNSTILE_SITE_KEY") or "1x00000000000000000000AA"
-).strip()
-TURNSTILE_SECRET_KEY = (
-    os.environ.get("TURNSTILE_SECRET_KEY")
-    or "1x0000000000000000000000000000000AA"
-).strip()
 
 
 def get_payload():
@@ -41,36 +30,6 @@ def get_payload():
         except Exception:
             pass
     return dict(request.form) if request.form else {}
-
-
-def is_dummy_turnstile():
-    return (
-        not TURNSTILE_SECRET_KEY
-        or TURNSTILE_SECRET_KEY.startswith("1x0000000000000000000000000000000AA")
-        or TURNSTILE_SITE_KEY.startswith("1x00000000000000000000AA")
-    )
-
-
-def verify_turnstile(token, remote_ip):
-    if is_dummy_turnstile():
-        return True
-    if not token:
-        return False
-    try:
-        data = {"secret": TURNSTILE_SECRET_KEY, "response": str(token).strip()}
-        if remote_ip:
-            data["remoteip"] = str(remote_ip).split(",")[0].strip()
-        req = urllib.request.Request(
-            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-            data=urllib.parse.urlencode(data).encode("utf-8"),
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            out = json.loads(resp.read().decode("utf-8"))
-        return bool(out.get("success"))
-    except Exception:
-        return False
 
 
 def is_valid_email(addr):
@@ -191,8 +150,8 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
     to_hdr = (
         email.utils.formataddr((rec_name, rec["email"])) if rec_name else rec["email"]
     )
-    sender_domain = sender_email.split("@", 1)[1] if "@" in sender_email else "localhost"
-    msg_id = f"<{int(time.time() * 1000)}.{uuid.uuid4().hex}@{sender_domain}>"
+    sender_domain = sender_email.split("@", 1)[1] if "@" in sender_email else "gmail.com"
+    msg_id = f"<{int(time.time() * 1000)}.{uuid.uuid4().hex[:12]}@{sender_domain}>"
 
     img = decode_image(img_url)
     is_html = bool(re.search(r"<[a-z][\s\S]*>", body or "", flags=re.IGNORECASE))
@@ -205,7 +164,7 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
         b_html = body if is_html else (body or "").replace("\n", "<br>")
         sep = "<br><br>" if b_html else ""
         full_html = (
-            f'<div dir="ltr" style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111827;">'
+            f'<div dir="ltr" style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#1f2937;">'
             f'{b_html}{sep}<img src="cid:{cid}" alt="Attachment" '
             f'style="max-width:600px;height:auto;border:0;" /></div>'
         )
@@ -229,7 +188,7 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
         root = MIMEMultipart("alternative")
         plain_body = (body or "").strip()
         html_body = (
-            f'<div dir="ltr" style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111827;">'
+            f'<div dir="ltr" style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#1f2937;">'
             f'{plain_body.replace(chr(10), "<br>")}</div>'
         )
         root.attach(MIMEText(plain_body, "plain", "utf-8"))
@@ -241,6 +200,8 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
     root["Reply-To"] = sender_email
     root["Date"] = email.utils.formatdate(localtime=True)
     root["Message-ID"] = msg_id
+    root["X-Mailer"] = "SecureMailClient/1.0"
+    root["List-Unsubscribe"] = f"<mailto:{sender_email}?subject=unsubscribe>"
     return root
 
 
@@ -254,7 +215,7 @@ def connect_smtp(user, pwd):
 
 
 @app.route("/", methods=["POST", "OPTIONS"])
-@app.route("/api/send-stream", methods=["POST", "OPTIONS"])
+@app.route("/api/send_stream", methods=["POST", "OPTIONS"])
 def handle_send_stream():
     if request.method == "OPTIONS":
         return jsonify({"success": True}), 200
@@ -266,17 +227,10 @@ def handle_send_stream():
     body = str(data.get("messageBody") or "")
     img_url = data.get("pastedImage")
     rec_list = data.get("recipients")
-    cf = data.get("cfToken")
-    ip = request.headers.get("x-forwarded-for") or request.remote_addr
 
     if not user or not pwd or not isinstance(rec_list, list) or not rec_list:
         return Response(
             f'data: {json.dumps({"success": False, "error": "Invalid Request Data"})}\n\n',
-            mimetype="text/event-stream",
-        )
-    if not is_dummy_turnstile() and not verify_turnstile(cf, ip):
-        return Response(
-            f'data: {json.dumps({"success": False, "error": "Turnstile Verification Failed"})}\n\n',
             mimetype="text/event-stream",
         )
 
@@ -299,7 +253,7 @@ def handle_send_stream():
             for i in range(0, len(recipients), 4):
                 for idx, rec in enumerate(recipients[i : i + 4]):
                     if idx > 0:
-                        time.sleep(random.uniform(0.35, 0.75))
+                        time.sleep(random.uniform(0.45, 0.95))
                     msg = make_message(
                         user,
                         s_name,
@@ -326,10 +280,10 @@ def handle_send_stream():
                                 pass
                             conn = None
                             if attempt == 0:
-                                time.sleep(0.3)
+                                time.sleep(0.35)
                     yield f'data: {json.dumps({"success": ok, "recipient": rec["email"], "name": rec["name"], "error": err_txt if not ok else ""})}\n\n'
                 if i + 4 < len(recipients):
-                    time.sleep(random.uniform(1.2, 2.2))
+                    time.sleep(random.uniform(1.4, 2.5))
         finally:
             try:
                 if conn is not None:
