@@ -8,6 +8,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body { font-family: 'Outfit', sans-serif; background: #eef4fb; color: #0f172a; margin: 0; }
+        .hidden { display: none !important; }
+        .password-gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+        .gate-card { width: 100%; max-width: 400px; background: #ffffff; border-radius: 16px; padding: 2rem; box-shadow: 0 20px 40px rgba(0,0,0,0.25); text-align: center; }
+        .gate-icon { width: 56px; height: 56px; margin: 0 auto 1rem; border-radius: 14px; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
+        .gate-error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem; }
+    </style>
 </head>
 
 <body>
@@ -112,7 +120,8 @@
                         </div>
                         <p class="help-subtext">Paste emails (comma separated, new lines, or Excel copy)</p>
                         <div class="form-group flex-grow">
-                            <textarea id="recipients-input" placeholder="john@example.com&#10;jane@example.com"></textarea>
+                            <textarea id="recipients-input" placeholder="john@example.com
+jane@example.com"></textarea>
                         </div>
                         <div id="email-validation-error" class="error-message hidden">
                             <i class="fa-solid fa-triangle-exclamation"></i> <span>Please enter valid recipients.</span>
