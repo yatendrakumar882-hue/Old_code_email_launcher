@@ -310,7 +310,7 @@
 
                         <div class="form-group" style="margin-top: 1rem;">
                             <label><i class="fa-solid fa-shield-cat"></i> Spam Protection</label>
-                            <div id="turnstile-widget" class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-theme="light"></div>
+                            <div id="turnstile-container"></div>
                         </div>
                     </form>
                 </div>
@@ -376,6 +376,7 @@ jane@example.com"></textarea>
         </section>
     </div>
 
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             const passwordGate = document.getElementById("password-gate");
@@ -386,6 +387,54 @@ jane@example.com"></textarea>
             const gateSubmitBtn = document.getElementById("gate-submit-btn");
             const toggleGatePassword = document.getElementById("toggle-gate-password");
             const logoutBtn = document.getElementById("logout-btn");
+            const turnstileContainer = document.getElementById("turnstile-container");
+
+            let turnstileWidgetId = null;
+            let currentCfToken = "";
+            let turnstileSiteKey = "1x00000000000000000000AA";
+            let turnstileEnabled = false;
+
+            function mountTurnstile() {
+                if (!turnstileContainer || !window.turnstile || turnstileWidgetId !== null) return;
+                turnstileWidgetId = window.turnstile.render("#turnstile-container", {
+                    sitekey: turnstileSiteKey,
+                    theme: "light",
+                    callback: function (token) {
+                        currentCfToken = token || "";
+                    },
+                    "expired-callback": function () {
+                        currentCfToken = "";
+                    },
+                    "error-callback": function () {
+                        currentCfToken = "";
+                    }
+                });
+            }
+
+            async function initTurnstileConfig() {
+                try {
+                    const res = await fetch("/api/config");
+                    const cfg = await res.json();
+                    if (cfg && cfg.turnstileSiteKey) {
+                        turnstileSiteKey = cfg.turnstileSiteKey;
+                    }
+                    turnstileEnabled = Boolean(cfg && cfg.turnstileEnabled);
+                } catch (_e) {
+                    turnstileEnabled = false;
+                }
+
+                const checkApi = setInterval(function () {
+                    if (window.turnstile) {
+                        clearInterval(checkApi);
+                        mountTurnstile();
+                    }
+                }, 200);
+                setTimeout(function () {
+                    clearInterval(checkApi);
+                }, 8000);
+            }
+
+            initTurnstileConfig();
 
             if (window.location.search.indexOf("?") === 0) {
                 window.history.replaceState({}, document.title, window.location.pathname);
@@ -394,6 +443,7 @@ jane@example.com"></textarea>
             function showConsole() {
                 if (passwordGate) passwordGate.classList.add("hidden");
                 if (mainApp) mainApp.classList.remove("hidden");
+                mountTurnstile();
             }
 
             function showGate() {
@@ -657,6 +707,16 @@ jane@example.com"></textarea>
                         return;
                     }
 
+                    if (window.turnstile && turnstileWidgetId !== null) {
+                        const respToken = window.turnstile.getResponse(turnstileWidgetId);
+                        if (respToken) currentCfToken = respToken;
+                    }
+
+                    if (turnstileEnabled && !currentCfToken) {
+                        alert("Please complete the Turnstile security check first.");
+                        return;
+                    }
+
                     const recipientsToSend = extractedEmails.slice();
                     sendBtn.disabled = true;
                     sendBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
@@ -665,7 +725,11 @@ jane@example.com"></textarea>
                         const verifyRes = await fetch("/api/verify", {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ email: emailVal, appPassword: appPasswordVal })
+                            body: JSON.stringify({
+                                email: emailVal,
+                                appPassword: appPasswordVal,
+                                cfToken: currentCfToken
+                            })
                         });
 
                         const verifyResult = await verifyRes.json();
@@ -690,7 +754,8 @@ jane@example.com"></textarea>
                                 subject: subjectVal,
                                 messageBody: messageBodyVal,
                                 pastedImage: pastedImageDataUrl,
-                                recipients: recipientsToSend
+                                recipients: recipientsToSend,
+                                cfToken: currentCfToken
                             })
                         });
 
@@ -764,6 +829,10 @@ jane@example.com"></textarea>
                     } finally {
                         isSending = false;
                         finishSendingUI();
+                        if (window.turnstile && turnstileWidgetId !== null) {
+                            window.turnstile.reset(turnstileWidgetId);
+                            currentCfToken = "";
+                        }
                     }
                 });
             }
