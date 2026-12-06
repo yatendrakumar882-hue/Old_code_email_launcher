@@ -15,7 +15,7 @@ from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
-from flask import Flask, Response, jsonify, render_template, request, stream_with_context
+from flask import Flask, Response, jsonify, make_response, render_template, request, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
@@ -35,6 +35,15 @@ TURNSTILE_SECRET_KEY = (
     or "1x0000000000000000000000000000000AA"
 ).strip()
 STOP_STATE = {"stop_requested": False}
+
+
+def html_response(template_name, status=200):
+    rendered = render_template(template_name)
+    resp = make_response(rendered, status)
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Content-Disposition"] = "inline"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
 
 
 def verify_turnstile(token, remote_ip):
@@ -137,12 +146,12 @@ def to_text(html_str):
     t = re.sub(r"</(p|div|h[1-6]|li|tr)>", "\n", t, flags=re.IGNORECASE)
     t = re.sub(r"<[^>]+>", "", t)
     return (
-        t.replace(" ", " ")
-        .replace("&", "&")
-        .replace("<", "<")
-        .replace(">", ">")
-        .replace(""", '"')
-        .replace("'", "'")
+        t.replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", '"')
+        .replace("&#39;", "'")
     )
 
 
@@ -237,13 +246,13 @@ def connect_smtp(user, pwd):
 @app.route("/")
 @app.route("/index.html")
 def index():
-    return render_template("index.html")
+    return html_response("index.html", 200)
 
 
 @app.route("/login")
 @app.route("/login.html")
 def login():
-    return render_template("login.html")
+    return html_response("login.html", 200)
 
 
 @app.post("/api/auth")
@@ -383,9 +392,9 @@ def send_stream():
 def catch_all(path):
     if path.startswith("api/"):
         return jsonify({"success": False, "error": "Not found"}), 404
-    return render_template("index.html")
+    return html_response("index.html", 200)
 
 
 @app.errorhandler(404)
 def on_404(_err):
-    return render_template("index.html")
+    return html_response("index.html", 200)
