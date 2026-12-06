@@ -156,7 +156,6 @@
     .btn-blue { background: #2563eb; color: #ffffff; width: 100%; }
     .btn-green { background: #10b981; color: #ffffff; flex: 1; }
     .btn-red { background: #dc2626; color: #ffffff; padding: 6px 12px; font-size: 12px; }
-    .btn-stop { background: #dc2626; color: #ffffff; flex: 1; }
     .btn-out {
       background: #ffffff;
       border: 1px solid #cbd5e1;
@@ -209,7 +208,6 @@
       color: #334155;
       margin-bottom: 14px;
     }
-    .btns-row { display: flex; gap: 10px; }
     .img-box {
       margin-top: 10px;
       padding: 10px;
@@ -322,14 +320,9 @@ jane@example.com"></textarea>
           </div>
           <div class="bar-wrap"><div id="prog-bar" class="bar"></div></div>
           <div id="status-txt" class="status-line">Ready to send</div>
-          <div class="btns-row">
-            <button type="button" id="send-btn" class="btn btn-green">
-              <i class="fa-solid fa-paper-plane"></i> Send All
-            </button>
-            <button type="button" id="stop-btn" class="btn btn-stop hidden">
-              <i class="fa-solid fa-stop"></i> Stop Sending
-            </button>
-          </div>
+          <button type="button" id="send-btn" class="btn btn-green" style="width:100%;">
+            <i class="fa-solid fa-paper-plane"></i> Send All
+          </button>
         </div>
       </div>
     </div>
@@ -346,11 +339,9 @@ jane@example.com"></textarea>
       const gateEye = document.getElementById("gate-eye");
       const logoutBtn = document.getElementById("logout-btn");
 
-      const cfToken = "auto-verified";
       let emails = [];
       let pastedImg = "";
       let sending = false;
-      let stopped = false;
 
       function openConsole() {
         gate.classList.add("hidden");
@@ -383,9 +374,7 @@ jane@example.com"></textarea>
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ password: pw })
           });
-          if (!res.ok && res.status !== 401) {
-            throw new Error("Auth HTTP " + res.status);
-          }
+          if (!res.ok && res.status !== 401) throw new Error("Auth HTTP " + res.status);
           const out = await res.json();
           if (out && out.success) {
             sessionStorage.setItem("auth_ok", "1");
@@ -468,28 +457,12 @@ jane@example.com"></textarea>
       recInput.addEventListener("paste", () => setTimeout(refreshRecipients, 20));
 
       const sendBtn = document.getElementById("send-btn");
-      const stopBtn = document.getElementById("stop-btn");
       const stTotal = document.getElementById("st-total");
       const stSent = document.getElementById("st-sent");
       const stFailed = document.getElementById("st-failed");
       const stRem = document.getElementById("st-rem");
       const progBar = document.getElementById("prog-bar");
       const statusTxt = document.getElementById("status-txt");
-
-      function updateStats(sent, failed, total, msg) {
-        stSent.textContent = sent;
-        stFailed.textContent = failed;
-        stRem.textContent = Math.max(0, total - (sent + failed));
-        progBar.style.width = Math.min(100, Math.round(((sent + failed) / Math.max(1, total)) * 100)) + "%";
-        if (msg) statusTxt.textContent = msg;
-      }
-
-      function resetBtns() {
-        sending = false;
-        sendBtn.classList.remove("hidden");
-        sendBtn.disabled = false;
-        stopBtn.classList.add("hidden");
-      }
 
       sendBtn.addEventListener("click", async () => {
         if (sending) return;
@@ -509,28 +482,25 @@ jane@example.com"></textarea>
 
         const list = emails.slice();
         sending = true;
-        stopped = false;
-        sendBtn.classList.add("hidden");
-        stopBtn.classList.remove("hidden");
-        stopBtn.disabled = false;
+        sendBtn.disabled = true;
         stTotal.textContent = list.length;
         stSent.textContent = "0";
         stFailed.textContent = "0";
         stRem.textContent = list.length;
         progBar.style.width = "0%";
-        statusTxt.textContent = "Verifying & sending emails...";
+        statusTxt.textContent = "Sending emails...";
 
-        let sent = 0, failed = 0;
         try {
           const vRes = await fetch("/api/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, appPassword, cfToken })
+            body: JSON.stringify({ email, appPassword })
           });
           const vOut = await vRes.json();
           if (!vOut || !vOut.success) {
             alert((vOut && vOut.message) || "SMTP verification failed.");
-            resetBtns(); return;
+            statusTxt.textContent = "Ready to send";
+            return;
           }
 
           const resp = await fetch("/api/send_stream", {
@@ -538,7 +508,7 @@ jane@example.com"></textarea>
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               email, appPassword, senderName, subject, messageBody,
-              pastedImage: pastedImg, recipients: list, cfToken
+              pastedImage: pastedImg, recipients: list
             })
           });
           const data = await resp.json();
@@ -546,23 +516,21 @@ jane@example.com"></textarea>
             throw new Error((data && data.message) || ("Send HTTP " + resp.status));
           }
 
-          sent = Number(data.sent || 0);
-          failed = Number(data.failed || 0);
-          updateStats(sent, failed, list.length, "Completed!");
+          const sent = Number(data.sent || 0);
+          const failed = Number(data.failed || 0);
+          stSent.textContent = sent;
+          stFailed.textContent = failed;
+          stRem.textContent = Math.max(0, list.length - (sent + failed));
+          progBar.style.width = "100%";
+          statusTxt.textContent = "Completed!";
           alert("Completed! Sent: " + sent + ", Failed: " + failed);
         } catch (err) {
           statusTxt.textContent = "Failed";
           alert("Connection error: " + (err && err.message ? err.message : "Failed"));
         } finally {
-          resetBtns();
+          sending = false;
+          sendBtn.disabled = false;
         }
-      });
-
-      stopBtn.addEventListener("click", async () => {
-        stopped = true;
-        stopBtn.disabled = true;
-        statusTxt.textContent = "Stopping...";
-        try { await fetch("/api/stop", { method: "POST" }); } catch {}
       });
     })();
   </script>
