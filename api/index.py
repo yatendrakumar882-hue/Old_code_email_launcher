@@ -54,17 +54,12 @@ def html_response(template_name="index.html", status=200):
         with open(file_path, "r", encoding="utf-8") as f:
             content = f.read()
     except Exception as e:
-        content = f"<html><body><h3>Template error</h3><p>{str(e)}</p></body></html>"
+        content = f"<!DOCTYPE html><html><body><h3>Template error</h3><p>{str(e)}</p></body></html>"
         status = 500
-    return Response(
-        content,
-        status=status,
-        mimetype="text/html; charset=utf-8",
-        headers={
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-        },
-    )
+    resp = Response(content, status=status)
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return resp
 
 
 def verify_turnstile(token, remote_ip):
