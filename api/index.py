@@ -15,15 +15,7 @@ from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
-from flask import (
-    Flask,
-    Response,
-    jsonify,
-    make_response,
-    render_template,
-    request,
-    stream_with_context,
-)
+from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
@@ -58,12 +50,15 @@ def is_dummy_turnstile():
 
 def html_response(template_name, status=200):
     rendered = render_template(template_name)
-    resp = make_response(rendered, status)
-    resp.headers["Content-Type"] = "text/html; charset=utf-8"
-    resp.headers["Content-Disposition"] = "inline"
-    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    resp.headers["X-Content-Type-Options"] = "nosniff"
-    return resp
+    return Response(
+        rendered,
+        status=status,
+        mimetype="text/html",
+        headers={
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        },
+    )
 
 
 def verify_turnstile(token, remote_ip):
