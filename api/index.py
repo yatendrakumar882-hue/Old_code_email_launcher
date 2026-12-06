@@ -274,7 +274,7 @@ def auth():
     entered = str(data.get("password") or "").strip()
     if not entered:
         return jsonify({"success": False, "message": "Password required"}), 400
-    if entered == SITE_PASSWORD or not os.environ.get("SITE_PASSWORD"):
+    if entered == SITE_PASSWORD:
         return jsonify({"success": True, "message": "Authorized"}), 200
     return jsonify({"success": False, "message": "Unauthorized Password"}), 401
 
