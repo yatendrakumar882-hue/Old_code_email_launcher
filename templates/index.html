@@ -7,14 +7,217 @@
     <title>Secure Mail Console</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/static/style.css">
     <style>
-        body { font-family: 'Outfit', sans-serif; background: #eef4fb; color: #0f172a; margin: 0; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Outfit', sans-serif; background: #eef4fb; color: #0f172a; min-height: 100vh; }
         .hidden { display: none !important; }
-        .password-gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
-        .gate-card { width: 100%; max-width: 400px; background: #ffffff; border-radius: 16px; padding: 2rem; box-shadow: 0 20px 40px rgba(0,0,0,0.25); text-align: center; }
-        .gate-icon { width: 56px; height: 56px; margin: 0 auto 1rem; border-radius: 14px; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
-        .gate-error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem; }
+
+        .password-gate {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, #eef4fb 0%, #dbeafe 100%);
+        }
+        .gate-card {
+            width: 100%;
+            max-width: 400px;
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.1);
+            text-align: center;
+        }
+        .gate-icon {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 1rem;
+            border-radius: 14px;
+            background: #eff6ff;
+            color: #2563eb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+        }
+        .gate-card h2 { font-size: 1.4rem; margin-bottom: 0.35rem; color: #0f172a; }
+        .gate-card p { font-size: 0.9rem; color: #64748b; margin-bottom: 1.5rem; }
+        .gate-error {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            padding: 0.65rem 0.85rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .app-container { max-width: 1120px; margin: 0 auto; padding: 1.5rem; }
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.5rem 0 1rem;
+            margin-bottom: 0.75rem;
+        }
+        .app-header h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            color: #1d4ed8;
+        }
+        .dashboard-header { margin-bottom: 1rem; }
+        .dashboard-header h2 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 1.35rem;
+            align-items: start;
+        }
+        @media (max-width: 900px) { .dashboard-grid { grid-template-columns: 1fr; } }
+        .right-column { display: flex; flex-direction: column; gap: 1.35rem; }
+
+        .card {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        }
+        .card h3 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #0f172a;
+        }
+        .card-header-flex {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.25rem;
+        }
+        .card-header-flex h3 { margin-bottom: 0; }
+        .badge {
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+        }
+        .help-subtext { font-size: 0.82rem; color: #64748b; margin-bottom: 0.8rem; }
+
+        .form-row { display: flex; gap: 1rem; margin-bottom: 0.95rem; }
+        @media (max-width: 640px) { .form-row { flex-direction: column; gap: 0.75rem; } }
+        .form-group { display: flex; flex-direction: column; text-align: left; margin-bottom: 0.85rem; }
+        .form-group.half { flex: 1; margin-bottom: 0; }
+        .form-group.flex-grow { flex: 1; }
+        .form-group label { font-size: 0.84rem; font-weight: 500; color: #334155; margin-bottom: 0.4rem; }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="password"],
+        textarea {
+            width: 100%;
+            padding: 0.65rem 0.85rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 0.92rem;
+            color: #0f172a;
+            background: #ffffff;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        textarea { min-height: 170px; resize: vertical; }
+
+        .password-wrapper { position: relative; display: flex; align-items: center; }
+        .icon-button {
+            position: absolute;
+            right: 0.65rem;
+            background: transparent;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            padding: 0.25rem;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 10px;
+            font-family: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+        }
+        .btn:disabled { opacity: 0.65; cursor: not-allowed; }
+        .btn-primary { background: #2563eb; color: #ffffff; padding: 0.7rem 1.1rem; }
+        .btn-success { background: #10b981; color: #ffffff; padding: 0.8rem 1.2rem; }
+        .btn-danger { background: #dc2626; color: #ffffff; padding: 0.8rem 1.2rem; }
+        .btn-outline { background: #ffffff; border: 1px solid #cbd5e1; color: #334155; padding: 0.45rem 0.85rem; }
+        .btn-sm { font-size: 0.82rem; }
+        .btn-lg { font-size: 0.95rem; }
+        .btn-block { width: 100%; }
+        .flex-1 { flex: 1; }
+
+        .error-message {
+            color: #dc2626;
+            font-size: 0.82rem;
+            margin-top: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.65rem; margin-bottom: 1rem; }
+        .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.7rem 0.4rem; text-align: center; }
+        .stat-label { display: block; font-size: 0.72rem; font-weight: 600; color: #64748b; text-transform: uppercase; }
+        .stat-value { display: block; font-size: 1.25rem; font-weight: 700; margin-top: 0.2rem; color: #1d4ed8; }
+        .stat-box.success .stat-value { color: #10b981; }
+        .stat-box.danger .stat-value { color: #ef4444; }
+        .stat-box.warning .stat-value { color: #f59e0b; }
+
+        .progress-bar-container { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 0.9rem; }
+        .progress-bar { height: 100%; background: #10b981; transition: width 0.25s ease; }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: #334155;
+            margin-bottom: 1rem;
+        }
+        .control-buttons { display: flex; gap: 0.75rem; }
+        .text-muted { color: #64748b; }
+        .text-primary { color: #2563eb; }
+        .text-success { color: #10b981; }
+        .text-danger { color: #ef4444; }
+        .text-warning { color: #f59e0b; }
     </style>
 </head>
 
@@ -188,12 +391,20 @@ jane@example.com"></textarea>
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
 
-            if (sessionStorage.getItem("authenticated") === "true") {
+            function showConsole() {
                 if (passwordGate) passwordGate.classList.add("hidden");
                 if (mainApp) mainApp.classList.remove("hidden");
-            } else {
-                if (passwordGate) passwordGate.classList.remove("hidden");
+            }
+
+            function showGate() {
                 if (mainApp) mainApp.classList.add("hidden");
+                if (passwordGate) passwordGate.classList.remove("hidden");
+            }
+
+            if (sessionStorage.getItem("authenticated") === "true") {
+                showConsole();
+            } else {
+                showGate();
             }
 
             if (toggleGatePassword && gatePassword) {
@@ -228,8 +439,7 @@ jane@example.com"></textarea>
 
                         if (result && result.success) {
                             sessionStorage.setItem("authenticated", "true");
-                            if (passwordGate) passwordGate.classList.add("hidden");
-                            if (mainApp) mainApp.classList.remove("hidden");
+                            showConsole();
                         } else {
                             if (gateError) gateError.classList.remove("hidden");
                             if (gatePassword) {
@@ -250,7 +460,11 @@ jane@example.com"></textarea>
                 logoutBtn.addEventListener("dblclick", function (e) {
                     e.preventDefault();
                     sessionStorage.removeItem("authenticated");
-                    window.location.href = window.location.pathname;
+                    showGate();
+                    if (gatePassword) {
+                        gatePassword.value = "";
+                        gatePassword.focus();
+                    }
                 });
             }
 
