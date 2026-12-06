@@ -1,15 +1,9 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify
 
 app = Flask(__name__)
-application = app
-
-STOP_STATE = {"stop_requested": False}
 
 
-@app.route("/", methods=["POST", "OPTIONS"])
-@app.route("/api/stop", methods=["POST", "OPTIONS"])
-def handle_stop():
-    if request.method == "OPTIONS":
-        return jsonify({"success": True}), 200
-    STOP_STATE["stop_requested"] = True
-    return jsonify({"success": True, "message": "Sending process stopped"})
+@app.route("/", methods=["GET", "POST", "OPTIONS"])
+@app.route("/api/stop", methods=["GET", "POST", "OPTIONS"])
+def stop_handler():
+    return jsonify({"success": True, "stopped": True}), 200
