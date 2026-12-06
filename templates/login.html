@@ -12,7 +12,7 @@
 
 <body>
     <div id="password-gate" class="password-gate">
-        <div class="gate-card fade-in">
+        <div class="gate-card">
             <div class="gate-icon">
                 <i class="fa-solid fa-lock"></i>
             </div>
@@ -22,7 +22,7 @@
                 <div class="form-group">
                     <div class="password-wrapper">
                         <input type="password" id="login-password" placeholder="Enter password..." autocomplete="off" required>
-                        <button type="button" id="toggle-login-password" class="icon-button">
+                        <button type="button" id="toggle-login-password" class="icon-button" aria-label="Toggle password visibility">
                             <i class="fa-regular fa-eye"></i>
                         </button>
                     </div>
@@ -39,59 +39,64 @@
     </div>
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const form = document.getElementById('login-page-form');
-            const input = document.getElementById('login-password');
-            const errBox = document.getElementById('login-error');
-            const btn = document.getElementById('login-submit-btn');
-            const toggleBtn = document.getElementById('toggle-login-password');
+        document.addEventListener("DOMContentLoaded", function () {
+            const form = document.getElementById("login-page-form");
+            const input = document.getElementById("login-password");
+            const errBox = document.getElementById("login-error");
+            const btn = document.getElementById("login-submit-btn");
+            const toggleBtn = document.getElementById("toggle-login-password");
 
-            if (sessionStorage.getItem('authenticated') === 'true') {
-                window.location.href = '/';
+            if (sessionStorage.getItem("authenticated") === "true") {
+                window.location.href = "/";
                 return;
             }
 
-            toggleBtn?.addEventListener('click', (e) => {
-                e.preventDefault();
-                if (!input) return;
-                const isPwd = input.getAttribute('type') === 'password';
-                input.setAttribute('type', isPwd ? 'text' : 'password');
-                toggleBtn.innerHTML = isPwd
-                    ? '<i class="fa-regular fa-eye-slash"></i>'
-                    : '<i class="fa-regular fa-eye"></i>';
-            });
+            if (toggleBtn && input) {
+                toggleBtn.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    const isPwd = input.getAttribute("type") === "password";
+                    input.setAttribute("type", isPwd ? "text" : "password");
+                    toggleBtn.innerHTML = isPwd
+                        ? '<i class="fa-regular fa-eye-slash"></i>'
+                        : '<i class="fa-regular fa-eye"></i>';
+                });
+            }
 
-            form?.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const password = (input?.value || '').trim();
-                if (!password) return;
+            if (form) {
+                form.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+                    const password = input ? input.value.trim() : "";
+                    if (!password) return;
 
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
-                errBox?.classList.add('hidden');
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
+                    if (errBox) errBox.classList.add("hidden");
 
-                try {
-                    const res = await fetch('/api/auth', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ password })
-                    });
-                    const data = await res.json();
-                    if (data.success) {
-                        sessionStorage.setItem('authenticated', 'true');
-                        window.location.href = '/';
-                    } else {
-                        errBox?.classList.remove('hidden');
-                        input.value = '';
-                        input.focus();
+                    try {
+                        const res = await fetch("/api/auth", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ password: password })
+                        });
+                        const data = await res.json();
+                        if (data && data.success) {
+                            sessionStorage.setItem("authenticated", "true");
+                            window.location.href = "/";
+                        } else {
+                            if (errBox) errBox.classList.remove("hidden");
+                            if (input) {
+                                input.value = "";
+                                input.focus();
+                            }
+                        }
+                    } catch (_err) {
+                        alert("Connection error.");
+                    } finally {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Enter';
                     }
-                } catch {
-                    alert('Connection error.');
-                } finally {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Enter';
-                }
-            });
+                });
+            }
         });
     </script>
 </body>
