@@ -12,7 +12,7 @@
 
 <body>
     <div id="password-gate" class="password-gate">
-        <div class="gate-card fade-in">
+        <div class="gate-card">
             <div class="gate-icon">
                 <i class="fa-solid fa-lock"></i>
             </div>
@@ -22,7 +22,7 @@
                 <div class="form-group">
                     <div class="password-wrapper">
                         <input type="password" id="gate-password" placeholder="Enter password..." autocomplete="off" required>
-                        <button type="button" id="toggle-gate-password" class="icon-button">
+                        <button type="button" id="toggle-gate-password" class="icon-button" aria-label="Toggle password visibility">
                             <i class="fa-regular fa-eye"></i>
                         </button>
                     </div>
@@ -47,12 +47,12 @@
         </header>
 
         <section id="dashboard-section">
-            <div class="dashboard-header fade-in">
+            <div class="dashboard-header">
                 <h2><i class="fa-solid fa-paper-plane"></i> Bulk Email Sender</h2>
             </div>
 
             <div class="dashboard-grid">
-                <div class="card composer-card fade-in delay-1">
+                <div class="card composer-card">
                     <h3><i class="fa-solid fa-pen-to-square"></i> Compose Message</h3>
                     <form id="compose-form">
                         <div class="form-row">
@@ -70,7 +70,7 @@
                                 <label for="dashboard-password">App Password</label>
                                 <div class="password-wrapper">
                                     <input type="password" id="dashboard-password" placeholder="16-char app password" required>
-                                    <button type="button" id="toggle-password" class="icon-button">
+                                    <button type="button" id="toggle-password" class="icon-button" aria-label="Toggle app password visibility">
                                         <i class="fa-regular fa-eye"></i>
                                     </button>
                                 </div>
@@ -99,28 +99,27 @@
 
                         <div class="form-group" style="margin-top: 1rem;">
                             <label><i class="fa-solid fa-shield-cat"></i> Spam Protection</label>
-                            <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-theme="light"></div>
+                            <div id="turnstile-widget" class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-theme="light"></div>
                         </div>
                     </form>
                 </div>
 
                 <div class="right-column">
-                    <div class="card recipients-card fade-in delay-2">
+                    <div class="card recipients-card">
                         <div class="card-header-flex">
                             <h3><i class="fa-solid fa-users"></i> Recipients</h3>
                             <span class="badge" id="detected-count">0 found</span>
                         </div>
                         <p class="help-subtext">Paste emails (comma separated, new lines, or Excel copy)</p>
                         <div class="form-group flex-grow">
-                            <textarea id="recipients-input" placeholder="john@example.com
-jane@example.com"></textarea>
+                            <textarea id="recipients-input" placeholder="john@example.com&#10;jane@example.com"></textarea>
                         </div>
                         <div id="email-validation-error" class="error-message hidden">
                             <i class="fa-solid fa-triangle-exclamation"></i> <span>Please enter valid recipients.</span>
                         </div>
                     </div>
 
-                    <div class="card progress-card fade-in delay-3">
+                    <div class="card progress-card">
                         <h3><i class="fa-solid fa-chart-pie"></i> Progress Monitor</h3>
 
                         <div class="stats-grid">
@@ -165,71 +164,72 @@ jane@example.com"></textarea>
         </section>
     </div>
 
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const passwordGate = document.getElementById('password-gate');
-            const mainApp = document.getElementById('main-app');
-            const gateForm = document.getElementById('gate-form');
-            const gatePassword = document.getElementById('gate-password');
-            const gateError = document.getElementById('gate-error');
-            const gateSubmitBtn = document.getElementById('gate-submit-btn');
-            const toggleGatePassword = document.getElementById('toggle-gate-password');
-            const logoutBtn = document.getElementById('logout-btn');
+        document.addEventListener("DOMContentLoaded", function () {
+            const passwordGate = document.getElementById("password-gate");
+            const mainApp = document.getElementById("main-app");
+            const gateForm = document.getElementById("gate-form");
+            const gatePassword = document.getElementById("gate-password");
+            const gateError = document.getElementById("gate-error");
+            const gateSubmitBtn = document.getElementById("gate-submit-btn");
+            const toggleGatePassword = document.getElementById("toggle-gate-password");
+            const logoutBtn = document.getElementById("logout-btn");
 
-            if (window.location.search.includes('?')) {
+            if (window.location.search.indexOf("?") === 0) {
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
 
-            if (sessionStorage.getItem('authenticated') === 'true') {
-                passwordGate?.classList.add('hidden');
-                mainApp?.classList.remove('hidden');
+            if (sessionStorage.getItem("authenticated") === "true") {
+                if (passwordGate) passwordGate.classList.add("hidden");
+                if (mainApp) mainApp.classList.remove("hidden");
             } else {
-                passwordGate?.classList.remove('hidden');
-                mainApp?.classList.add('hidden');
+                if (passwordGate) passwordGate.classList.remove("hidden");
+                if (mainApp) mainApp.classList.add("hidden");
             }
 
             if (toggleGatePassword && gatePassword) {
-                toggleGatePassword.addEventListener('click', (e) => {
+                toggleGatePassword.addEventListener("click", function (e) {
                     e.preventDefault();
-                    const type = gatePassword.getAttribute('type') === 'password' ? 'text' : 'password';
-                    gatePassword.setAttribute('type', type);
+                    const type = gatePassword.getAttribute("type") === "password" ? "text" : "password";
+                    gatePassword.setAttribute("type", type);
                     toggleGatePassword.innerHTML =
-                        type === 'password'
+                        type === "password"
                             ? '<i class="fa-regular fa-eye"></i>'
                             : '<i class="fa-regular fa-eye-slash"></i>';
                 });
             }
 
             if (gateForm) {
-                gateForm.addEventListener('submit', async (e) => {
+                gateForm.addEventListener("submit", async function (e) {
                     e.preventDefault();
-                    const password = (gatePassword?.value || '').trim();
+                    const password = gatePassword ? gatePassword.value.trim() : "";
                     if (!password) return;
 
                     gateSubmitBtn.disabled = true;
                     gateSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
-                    gateError?.classList.add('hidden');
+                    if (gateError) gateError.classList.add("hidden");
 
                     try {
-                        const response = await fetch('/api/auth', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ password })
+                        const response = await fetch("/api/auth", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ password: password })
                         });
                         const result = await response.json();
 
-                        if (result.success) {
-                            sessionStorage.setItem('authenticated', 'true');
-                            passwordGate.classList.add('hidden');
-                            mainApp.classList.remove('hidden');
+                        if (result && result.success) {
+                            sessionStorage.setItem("authenticated", "true");
+                            if (passwordGate) passwordGate.classList.add("hidden");
+                            if (mainApp) mainApp.classList.remove("hidden");
                         } else {
-                            gateError?.classList.remove('hidden');
-                            gatePassword.value = '';
-                            gatePassword.focus();
+                            if (gateError) gateError.classList.remove("hidden");
+                            if (gatePassword) {
+                                gatePassword.value = "";
+                                gatePassword.focus();
+                            }
                         }
-                    } catch {
-                        alert('Connection error.');
+                    } catch (_err) {
+                        alert("Connection error.");
                     } finally {
                         gateSubmitBtn.disabled = false;
                         gateSubmitBtn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Enter';
@@ -238,91 +238,94 @@ jane@example.com"></textarea>
             }
 
             if (logoutBtn) {
-                logoutBtn.addEventListener('dblclick', (e) => {
+                logoutBtn.addEventListener("dblclick", function (e) {
                     e.preventDefault();
-                    sessionStorage.removeItem('authenticated');
+                    sessionStorage.removeItem("authenticated");
                     window.location.href = window.location.pathname;
                 });
             }
 
-            const dashboardEmail = document.getElementById('dashboard-email');
-            const dashboardPassword = document.getElementById('dashboard-password');
-            const togglePasswordBtn = document.getElementById('toggle-password');
+            const dashboardEmail = document.getElementById("dashboard-email");
+            const dashboardPassword = document.getElementById("dashboard-password");
+            const togglePasswordBtn = document.getElementById("toggle-password");
 
-            const senderName = document.getElementById('sender-name');
-            const subject = document.getElementById('subject');
-            const messageBody = document.getElementById('message-body');
-            const pastedImagePreviewBox = document.getElementById('pasted-image-preview-box');
-            const pastedImagePreview = document.getElementById('pasted-image-preview');
-            const removePastedImageBtn = document.getElementById('remove-pasted-image-btn');
+            const senderName = document.getElementById("sender-name");
+            const subject = document.getElementById("subject");
+            const messageBody = document.getElementById("message-body");
+            const pastedImagePreviewBox = document.getElementById("pasted-image-preview-box");
+            const pastedImagePreview = document.getElementById("pasted-image-preview");
+            const removePastedImageBtn = document.getElementById("remove-pasted-image-btn");
 
-            const recipientsInput = document.getElementById('recipients-input');
-            const detectedCount = document.getElementById('detected-count');
-            const emailValidationError = document.getElementById('email-validation-error');
+            const recipientsInput = document.getElementById("recipients-input");
+            const detectedCount = document.getElementById("detected-count");
+            const emailValidationError = document.getElementById("email-validation-error");
 
-            const statTotal = document.getElementById('stat-total');
-            const statSent = document.getElementById('stat-sent');
-            const statFailed = document.getElementById('stat-failed');
-            const statRemaining = document.getElementById('stat-remaining');
-            const progressBar = document.getElementById('progress-bar');
-            const statusIcon = document.getElementById('status-icon');
-            const statusText = document.getElementById('status-text');
+            const statTotal = document.getElementById("stat-total");
+            const statSent = document.getElementById("stat-sent");
+            const statFailed = document.getElementById("stat-failed");
+            const statRemaining = document.getElementById("stat-remaining");
+            const progressBar = document.getElementById("progress-bar");
+            const statusIcon = document.getElementById("status-icon");
+            const statusText = document.getElementById("status-text");
 
-            const sendBtn = document.getElementById('send-btn');
-            const stopBtn = document.getElementById('stop-btn');
+            const sendBtn = document.getElementById("send-btn");
+            const stopBtn = document.getElementById("stop-btn");
 
             let extractedEmails = [];
-            let pastedImageDataUrl = '';
+            let pastedImageDataUrl = "";
             let isSending = false;
             let stopRequested = false;
 
             if (togglePasswordBtn && dashboardPassword) {
-                togglePasswordBtn.addEventListener('click', (e) => {
+                togglePasswordBtn.addEventListener("click", function (e) {
                     e.preventDefault();
-                    const type = dashboardPassword.getAttribute('type') === 'password' ? 'text' : 'password';
-                    dashboardPassword.setAttribute('type', type);
+                    const type = dashboardPassword.getAttribute("type") === "password" ? "text" : "password";
+                    dashboardPassword.setAttribute("type", type);
                     togglePasswordBtn.innerHTML =
-                        type === 'password'
+                        type === "password"
                             ? '<i class="fa-regular fa-eye"></i>'
                             : '<i class="fa-regular fa-eye-slash"></i>';
                 });
             }
 
             function setPastedImage(dataUrl) {
-                pastedImageDataUrl = dataUrl || '';
+                pastedImageDataUrl = dataUrl || "";
                 if (pastedImageDataUrl && pastedImagePreviewBox && pastedImagePreview) {
                     pastedImagePreview.src = pastedImageDataUrl;
-                    pastedImagePreviewBox.classList.remove('hidden');
+                    pastedImagePreviewBox.classList.remove("hidden");
                 } else if (pastedImagePreviewBox && pastedImagePreview) {
-                    pastedImagePreview.src = '';
-                    pastedImagePreviewBox.classList.add('hidden');
+                    pastedImagePreview.src = "";
+                    pastedImagePreviewBox.classList.add("hidden");
                 }
             }
 
-            removePastedImageBtn?.addEventListener('click', (e) => {
-                e.preventDefault();
-                setPastedImage('');
-            });
+            if (removePastedImageBtn) {
+                removePastedImageBtn.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    setPastedImage("");
+                });
+            }
 
             if (messageBody) {
-                messageBody.addEventListener('paste', (e) => {
-                    const items = e.clipboardData?.items;
+                messageBody.addEventListener("paste", function (e) {
+                    const items = e.clipboardData ? e.clipboardData.items : null;
                     if (!items) return;
 
-                    for (const item of items) {
-                        if (item.type && item.type.startsWith('image/')) {
+                    for (let i = 0; i < items.length; i++) {
+                        const item = items[i];
+                        if (item.type && item.type.indexOf("image/") === 0) {
                             e.preventDefault();
                             const file = item.getAsFile();
                             if (!file) continue;
 
                             if (file.size > 6 * 1024 * 1024) {
-                                alert('Image size 6MB se kam rakhein.');
+                                alert("Image size 6MB se kam rakhein.");
                                 return;
                             }
 
                             const reader = new FileReader();
-                            reader.onload = (event) => {
-                                if (typeof event.target?.result === 'string') {
+                            reader.onload = function (event) {
+                                if (event.target && typeof event.target.result === "string") {
                                     setPastedImage(event.target.result);
                                 }
                             };
@@ -334,21 +337,29 @@ jane@example.com"></textarea>
             }
 
             if (recipientsInput) {
-                recipientsInput.addEventListener('input', () => {
+                recipientsInput.addEventListener("input", function () {
                     const text = recipientsInput.value;
                     if (!text.trim()) {
                         extractedEmails = [];
-                        if (detectedCount) detectedCount.textContent = '0 found';
+                        if (detectedCount) detectedCount.textContent = "0 found";
                         return;
                     }
 
                     const emailRegex = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi;
                     const matches = text.match(emailRegex) || [];
-                    extractedEmails = [...new Set(matches.map((e) => e.toLowerCase().trim()))];
+                    const uniqueMap = {};
+                    extractedEmails = [];
+                    for (let i = 0; i < matches.length; i++) {
+                        const clean = matches[i].toLowerCase().trim();
+                        if (!uniqueMap[clean]) {
+                            uniqueMap[clean] = true;
+                            extractedEmails.push(clean);
+                        }
+                    }
 
-                    if (detectedCount) detectedCount.textContent = `${extractedEmails.length} found`;
+                    if (detectedCount) detectedCount.textContent = extractedEmails.length + " found";
                     if (extractedEmails.length > 0 && emailValidationError) {
-                        emailValidationError.classList.add('hidden');
+                        emailValidationError.classList.add("hidden");
                     }
                 });
             }
@@ -357,17 +368,19 @@ jane@example.com"></textarea>
                 isSending = true;
                 stopRequested = false;
                 if (statTotal) statTotal.textContent = total;
-                if (statSent) statSent.textContent = '0';
-                if (statFailed) statFailed.textContent = '0';
+                if (statSent) statSent.textContent = "0";
+                if (statFailed) statFailed.textContent = "0";
                 if (statRemaining) statRemaining.textContent = total;
-                if (progressBar) progressBar.style.width = '0%';
+                if (progressBar) progressBar.style.width = "0%";
 
-                if (statusIcon) statusIcon.className = 'fa-solid fa-circle-notch fa-spin text-primary';
-                if (statusText) statusText.textContent = 'Sending emails...';
+                if (statusIcon) statusIcon.className = "fa-solid fa-circle-notch fa-spin text-primary";
+                if (statusText) statusText.textContent = "Sending emails...";
 
-                sendBtn?.classList.add('hidden');
-                stopBtn?.classList.remove('hidden');
-                if (stopBtn) stopBtn.disabled = false;
+                if (sendBtn) sendBtn.classList.add("hidden");
+                if (stopBtn) {
+                    stopBtn.classList.remove("hidden");
+                    stopBtn.disabled = false;
+                }
             }
 
             function updateProgressUI(sentCount, failedCount, total, customText) {
@@ -378,7 +391,7 @@ jane@example.com"></textarea>
                 if (statRemaining) statRemaining.textContent = remaining;
 
                 const percentage = Math.min(100, Math.round(((sentCount + failedCount) / total) * 100));
-                if (progressBar) progressBar.style.width = `${percentage}%`;
+                if (progressBar) progressBar.style.width = percentage + "%";
 
                 if (customText && statusText && isSending && !stopRequested) {
                     statusText.textContent = customText;
@@ -386,24 +399,24 @@ jane@example.com"></textarea>
             }
 
             function finishSendingUI() {
-                sendBtn?.classList.remove('hidden');
-                stopBtn?.classList.add('hidden');
                 if (sendBtn) {
+                    sendBtn.classList.remove("hidden");
                     sendBtn.disabled = false;
                     sendBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Send All';
                 }
+                if (stopBtn) stopBtn.classList.add("hidden");
             }
 
             if (sendBtn) {
-                sendBtn.addEventListener('click', async (e) => {
+                sendBtn.addEventListener("click", async function (e) {
                     e.preventDefault();
                     if (isSending) return;
 
-                    const emailVal = (dashboardEmail?.value || '').trim();
-                    const appPasswordVal = (dashboardPassword?.value || '').trim();
-                    const senderNameVal = (senderName?.value || '').trim();
-                    const subjectVal = (subject?.value || '').trim();
-                    const messageBodyVal = (messageBody?.value || '').trim();
+                    const emailVal = dashboardEmail ? dashboardEmail.value.trim() : "";
+                    const appPasswordVal = dashboardPassword ? dashboardPassword.value.trim() : "";
+                    const senderNameVal = senderName ? senderName.value.trim() : "";
+                    const subjectVal = subject ? subject.value.trim() : "";
+                    const messageBodyVal = messageBody ? messageBody.value.trim() : "";
 
                     if (
                         !emailVal ||
@@ -412,27 +425,29 @@ jane@example.com"></textarea>
                         !subjectVal ||
                         (!messageBodyVal && !pastedImageDataUrl)
                     ) {
-                        return alert('Please fill in all required fields or paste an image.');
+                        alert("Please fill in all required fields or paste an image.");
+                        return;
                     }
                     if (extractedEmails.length === 0) {
-                        emailValidationError?.classList.remove('hidden');
-                        return alert('Please enter recipient emails.');
+                        if (emailValidationError) emailValidationError.classList.remove("hidden");
+                        alert("Please enter recipient emails.");
+                        return;
                     }
 
-                    const recipientsToSend = [...extractedEmails];
+                    const recipientsToSend = extractedEmails.slice();
                     sendBtn.disabled = true;
                     sendBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
 
                     try {
-                        const verifyRes = await fetch('/api/verify', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                        const verifyRes = await fetch("/api/verify", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ email: emailVal, appPassword: appPasswordVal })
                         });
 
                         const verifyResult = await verifyRes.json();
-                        if (!verifyResult.success) {
-                            alert(verifyResult.message || 'SMTP Verification failed.');
+                        if (!verifyResult || !verifyResult.success) {
+                            alert((verifyResult && verifyResult.message) || "SMTP Verification failed.");
                             finishSendingUI();
                             return;
                         }
@@ -442,9 +457,9 @@ jane@example.com"></textarea>
                         let sentCount = 0;
                         let failedCount = 0;
 
-                        const response = await fetch('/api/send-stream', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                        const response = await fetch("/api/send-stream", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
                                 email: emailVal,
                                 appPassword: appPasswordVal,
@@ -456,30 +471,30 @@ jane@example.com"></textarea>
                             })
                         });
 
-                        if (!response.ok) throw new Error('Streaming failed.');
+                        if (!response.ok) throw new Error("Streaming failed.");
 
                         const reader = response.body.getReader();
                         const decoder = new TextDecoder();
-                        let buffer = '';
+                        let buffer = "";
                         let isStreamDone = false;
 
                         while (!isStreamDone) {
                             if (stopRequested) break;
 
-                            const { done, value } = await reader.read();
-                            if (done) break;
+                            const step = await reader.read();
+                            if (step.done) break;
 
-                            buffer += decoder.decode(value, { stream: true });
-                            const chunks = buffer.split('\n\n');
-                            buffer = chunks.pop() || '';
+                            buffer += decoder.decode(step.value, { stream: true });
+                            const chunks = buffer.split("\n\n");
+                            buffer = chunks.pop() || "";
 
-                            for (const chunk of chunks) {
-                                const lines = chunk.split('\n');
-                                for (const line of lines) {
-                                    const trimmed = line.trim();
-                                    if (trimmed.startsWith('data: ')) {
-                                        const dataStr = trimmed.replace('data: ', '').trim();
-                                        if (dataStr === '[DONE]') {
+                            for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
+                                const lines = chunks[cIdx].split("\n");
+                                for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+                                    const trimmed = lines[lIdx].trim();
+                                    if (trimmed.indexOf("data: ") === 0) {
+                                        const dataStr = trimmed.replace("data: ", "").trim();
+                                        if (dataStr === "[DONE]") {
                                             isStreamDone = true;
                                             break;
                                         }
@@ -492,7 +507,7 @@ jane@example.com"></textarea>
                                                     sentCount,
                                                     failedCount,
                                                     recipientsToSend.length,
-                                                    `Sent: ${event.recipient}`
+                                                    "Sent: " + event.recipient
                                                 );
                                             } else if (event.recipient) {
                                                 failedCount++;
@@ -500,10 +515,10 @@ jane@example.com"></textarea>
                                                     sentCount,
                                                     failedCount,
                                                     recipientsToSend.length,
-                                                    `Failed: ${event.recipient}`
+                                                    "Failed: " + event.recipient
                                                 );
                                             }
-                                        } catch {
+                                        } catch (_parseErr) {
                                             // Ignore keep-alive pings
                                         }
                                     }
@@ -513,16 +528,16 @@ jane@example.com"></textarea>
 
                         isSending = false;
                         if (stopRequested) {
-                            if (statusIcon) statusIcon.className = 'fa-solid fa-circle-stop text-danger';
-                            if (statusText) statusText.textContent = 'Process stopped.';
+                            if (statusIcon) statusIcon.className = "fa-solid fa-circle-stop text-danger";
+                            if (statusText) statusText.textContent = "Process stopped.";
                         } else {
-                            if (statusIcon) statusIcon.className = 'fa-solid fa-circle-check text-success';
-                            if (statusText) statusText.textContent = 'Completed!';
-                            alert(`Completed! Sent: ${sentCount}, Failed: ${failedCount}`);
+                            if (statusIcon) statusIcon.className = "fa-solid fa-circle-check text-success";
+                            if (statusText) statusText.textContent = "Completed!";
+                            alert("Completed! Sent: " + sentCount + ", Failed: " + failedCount);
                         }
                     } catch (err) {
                         console.error(err);
-                        alert('Connection error occurred.');
+                        alert("Connection error occurred.");
                     } finally {
                         isSending = false;
                         finishSendingUI();
@@ -531,17 +546,17 @@ jane@example.com"></textarea>
             }
 
             if (stopBtn) {
-                stopBtn.addEventListener('click', async (e) => {
+                stopBtn.addEventListener("click", async function (e) {
                     e.preventDefault();
                     stopRequested = true;
-                    if (statusIcon) statusIcon.className = 'fa-solid fa-spinner fa-spin text-warning';
-                    if (statusText) statusText.textContent = 'Stopping process...';
+                    if (statusIcon) statusIcon.className = "fa-solid fa-spinner fa-spin text-warning";
+                    if (statusText) statusText.textContent = "Stopping process...";
                     stopBtn.disabled = true;
 
                     try {
-                        await fetch('/api/stop', { method: 'POST' });
-                    } catch (e) {
-                        console.error('Stop error', e);
+                        await fetch("/api/stop", { method: "POST" });
+                    } catch (err) {
+                        console.error("Stop error", err);
                     }
                 });
             }
