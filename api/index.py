@@ -303,11 +303,6 @@ def home_page():
     return render_template("index.html")
 
 
-@app.get("/login")
-def login_page():
-    return render_template("login.html")
-
-
 @app.post("/api/auth")
 def api_auth():
     data = request.get_json(silent=True) or {}
