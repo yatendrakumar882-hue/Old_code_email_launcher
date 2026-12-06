@@ -231,12 +231,14 @@ def connect_smtp(user, pwd):
     return s
 
 
-@app.get("/")
+@app.route("/")
+@app.route("/index.html")
 def index():
     return render_template("index.html")
 
 
-@app.get("/login")
+@app.route("/login")
+@app.route("/login.html")
 def login():
     return render_template("login.html")
 
