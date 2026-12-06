@@ -15,7 +15,7 @@ from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
-from flask import Flask, Response, jsonify, render_template, request, stream_with_context
+from flask import Flask, Response, jsonify, request, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
@@ -48,12 +48,18 @@ def is_dummy_turnstile():
     )
 
 
-def html_response(template_name, status=200):
-    rendered = render_template(template_name)
+def html_response(template_name="index.html", status=200):
+    file_path = os.path.join(TEMPLATES_DIR, template_name)
+    try:
+        with open(file_path, "r", encoding="utf-8") as f:
+            content = f.read()
+    except Exception as e:
+        content = f"<html><body><h3>Template error</h3><p>{str(e)}</p></body></html>"
+        status = 500
     return Response(
-        rendered,
+        content,
         status=status,
-        mimetype="text/html",
+        mimetype="text/html; charset=utf-8",
         headers={
             "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
@@ -267,12 +273,6 @@ def connect_smtp(user, pwd):
 @app.route("/index.html")
 def index():
     return html_response("index.html", 200)
-
-
-@app.route("/login")
-@app.route("/login.html")
-def login():
-    return html_response("login.html", 200)
 
 
 @app.get("/api/config")
