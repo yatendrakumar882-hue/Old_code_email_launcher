@@ -18,12 +18,14 @@ from email.mime.text import MIMEText
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
+STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 app = Flask(
     __name__,
-    static_folder=os.path.join(BASE_DIR, "static"),
+    static_folder=STATIC_DIR,
     static_url_path="/static",
-    template_folder=os.path.join(BASE_DIR, "templates"),
+    template_folder=TEMPLATES_DIR,
 )
 application = app
 
@@ -231,16 +233,29 @@ def connect_smtp(user, pwd):
     return s
 
 
+def render_page(name):
+    try:
+        return render_template(name)
+    except Exception as exc:
+        return (
+            "<!DOCTYPE html><html><body style='font-family:sans-serif;padding:2rem;'>"
+            "<h3>Template Render Fallback</h3>"
+            f"<p>Could not load <code>{name}</code>: {exc}</p>"
+            "</body></html>",
+            200,
+        )
+
+
 @app.route("/")
 @app.route("/index.html")
 def index():
-    return render_template("index.html")
+    return render_page("index.html")
 
 
 @app.route("/login")
 @app.route("/login.html")
 def login():
-    return render_template("login.html")
+    return render_page("login.html")
 
 
 @app.post("/api/auth")
@@ -379,9 +394,9 @@ def send_stream():
 def catch_all(path):
     if path.startswith("api/"):
         return jsonify({"success": False, "error": "Not found"}), 404
-    return render_template("index.html")
+    return render_page("index.html")
 
 
 @app.errorhandler(404)
 def on_404(_err):
-    return render_template("index.html")
+    return render_page("index.html")
