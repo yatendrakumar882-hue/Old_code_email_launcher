@@ -1,13 +1,9 @@
 from flask import Flask, jsonify
 
 app = Flask(__name__)
-application = app
 
 
-@app.route("/", methods=["GET", "POST", "OPTIONS"])
-@app.route("/api/config", methods=["GET", "POST", "OPTIONS"])
-def handle_config():
-    return jsonify({
-        "turnstileSiteKey": "auto",
-        "turnstileEnabled": False,
-    }), 200
+@app.get("/api/config")
+@app.get("/")
+def get_config():
+    return jsonify({"turnstileEnabled": False}), 200
