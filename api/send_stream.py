@@ -29,16 +29,16 @@ def parse_recipient(raw):
         ).strip()
     elif isinstance(raw, str):
         text = raw.strip()
-        m = re.match(r'^(?:"?([^"]*)"?\s)?<([^>]+)>$', text)
-        if m:
-            raw_name = (m.group(1) or "").strip()
-            raw_email = (m.group(2) or "").strip()
+        match = re.match(r'^(?:"?([^"]*)"?\s)?<([^>]+)>$', text)
+        if match:
+            raw_name = (match.group(1) or "").strip()
+            raw_email = (match.group(2) or "").strip()
         elif "," in text:
-            p = [x.strip() for x in text.split(",", 1)]
-            if "@" in p[0]:
-                raw_email, raw_name = p[0], (p[1] if len(p) > 1 else "")
+            parts = [x.strip() for x in text.split(",", 1)]
+            if "@" in parts[0]:
+                raw_email, raw_name = parts[0], (parts[1] if len(parts) > 1 else "")
             else:
-                raw_name, raw_email = p[0], (p[1] if len(p) > 1 else "")
+                raw_name, raw_email = parts[0], (parts[1] if len(parts) > 1 else "")
         else:
             raw_email = text
 
@@ -107,16 +107,16 @@ def to_text(html_str):
 def decode_image(data_url):
     if not isinstance(data_url, str) or not data_url:
         return None
-    m = re.match(
+    match = re.match(
         r"^data:(image/(png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$",
         data_url.strip(),
         flags=re.IGNORECASE,
     )
-    if not m:
+    if not match:
         return None
-    ext = "jpg" if m.group(2).lower() == "jpeg" else m.group(2).lower()
+    ext = "jpg" if match.group(2).lower() == "jpeg" else match.group(2).lower()
     try:
-        raw = base64.b64decode(m.group(3), validate=False)
+        raw = base64.b64decode(match.group(3), validate=False)
     except Exception:
         return None
     if not raw or len(raw) > 6 * 1024 * 1024:
@@ -189,7 +189,7 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
 
 
 def connect_smtp(user, pwd):
-    server = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
+    server = smtplib.SMTP("smtp.gmail.com", 587, timeout=25)
     server.ehlo()
     server.starttls()
     server.ehlo()
@@ -198,9 +198,8 @@ def connect_smtp(user, pwd):
 
 
 @app.post("/api/send_stream")
-@app.post("/api/send-stream")
 @app.post("/")
-def run_send():
+def send_emails():
     data = request.get_json(silent=True) or {}
     user = str(data.get("email") or "").strip().lower()
     pwd = re.sub(r"\s+", "", str(data.get("appPassword") or "").strip())
@@ -216,10 +215,10 @@ def run_send():
     seen = set()
     recipients = []
     for item in rec_list:
-        p = parse_recipient(item)
-        if p["email"] and is_valid_email(p["email"]) and p["email"] not in seen:
-            seen.add(p["email"])
-            recipients.append(p)
+        parsed = parse_recipient(item)
+        if parsed["email"] and is_valid_email(parsed["email"]) and parsed["email"] not in seen:
+            seen.add(parsed["email"])
+            recipients.append(parsed)
 
     sent_count = 0
     failed_count = 0
