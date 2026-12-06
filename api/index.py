@@ -30,11 +30,23 @@ app = Flask(
 application = app
 
 SITE_PASSWORD = (os.environ.get("SITE_PASSWORD") or "Y##").strip()
+TURNSTILE_SITE_KEY = (
+    os.environ.get("TURNSTILE_SITE_KEY")
+    or "1x00000000000000000000AA"
+).strip()
 TURNSTILE_SECRET_KEY = (
     os.environ.get("TURNSTILE_SECRET_KEY")
     or "1x0000000000000000000000000000000AA"
 ).strip()
 STOP_STATE = {"stop_requested": False}
+
+
+def is_dummy_turnstile():
+    return (
+        not TURNSTILE_SECRET_KEY
+        or TURNSTILE_SECRET_KEY.startswith("1x0000000000000000000000000000000AA")
+        or TURNSTILE_SITE_KEY.startswith("1x00000000000000000000AA")
+    )
 
 
 def html_response(template_name, status=200):
@@ -47,10 +59,15 @@ def html_response(template_name, status=200):
 
 
 def verify_turnstile(token, remote_ip):
-    if not token or TURNSTILE_SECRET_KEY.startswith("1x0000000000000000000000000000000AA"):
+    if is_dummy_turnstile():
         return True
+    if not token:
+        return False
     try:
-        data = {"secret": TURNSTILE_SECRET_KEY, "response": token}
+        data = {
+            "secret": TURNSTILE_SECRET_KEY,
+            "response": str(token).strip(),
+        }
         if remote_ip:
             data["remoteip"] = str(remote_ip).split(",")[0].strip()
         req = urllib.request.Request(
@@ -146,12 +163,12 @@ def to_text(html_str):
     t = re.sub(r"</(p|div|h[1-6]|li|tr)>", "\n", t, flags=re.IGNORECASE)
     t = re.sub(r"<[^>]+>", "", t)
     return (
-        t.replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", '"')
-        .replace("&#39;", "'")
+        t.replace(" ", " ")
+        .replace("&", "&")
+        .replace("<", "<")
+        .replace(">", ">")
+        .replace(""", '"')
+        .replace("'", "'")
     )
 
 
@@ -176,7 +193,7 @@ def decode_image(data_url):
 
 
 def make_message(sender_email, sender_name, rec, subj, body, img_url):
-    safe_subj = re.sub(r"[\r\n]+", " ", subj or "Hello")
+    safe_subj = re.sub(r"[\r\n]+", " ", subj or "Hello").strip()
     from_hdr = (
         email.utils.formataddr((sender_name, sender_email)) if sender_name else sender_email
     )
@@ -184,6 +201,8 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
     to_hdr = (
         email.utils.formataddr((rec_name, rec["email"])) if rec_name else rec["email"]
     )
+    sender_domain = sender_email.split("@", 1)[1] if "@" in sender_email else "localhost"
+    msg_id = f"<{int(time.time() * 1000)}.{uuid.uuid4().hex}@{sender_domain}>"
 
     img = decode_image(img_url)
     is_html = bool(re.search(r"<[a-z][\s\S]*>", body or "", flags=re.IGNORECASE))
@@ -196,8 +215,9 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
         b_html = body if is_html else (body or "").replace("\n", "<br>")
         sep = "<br><br>" if b_html else ""
         full_html = (
-            f'{b_html}{sep}<img src="cid:{cid}" alt="Image" '
-            f'style="max-width:600px;height:auto;" />'
+            f'<div dir="ltr" style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111827;">'
+            f'{b_html}{sep}<img src="cid:{cid}" alt="Attachment" '
+            f'style="max-width:600px;height:auto;border:0;" /></div>'
         )
         p_txt = to_text(body) if is_html else (body or "Image attached.")
         alt.attach(MIMEText(p_txt, "plain", "utf-8"))
@@ -217,20 +237,20 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
         root.attach(MIMEText(body, "html", "utf-8"))
     else:
         root = MIMEMultipart("alternative")
-        root.attach(MIMEText(body or "", "plain", "utf-8"))
-        root.attach(
-            MIMEText(
-                f'<div dir="ltr">{(body or "").replace(chr(10), "<br>")}</div>',
-                "html",
-                "utf-8",
-            )
+        plain_body = (body or "").strip()
+        html_body = (
+            f'<div dir="ltr" style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111827;">'
+            f'{plain_body.replace(chr(10), "<br>")}</div>'
         )
+        root.attach(MIMEText(plain_body, "plain", "utf-8"))
+        root.attach(MIMEText(html_body, "html", "utf-8"))
 
     root["Subject"] = safe_subj
     root["From"] = from_hdr
     root["To"] = to_hdr
     root["Reply-To"] = sender_email
     root["Date"] = email.utils.formatdate(localtime=True)
+    root["Message-ID"] = msg_id
     return root
 
 
@@ -255,6 +275,14 @@ def login():
     return html_response("login.html", 200)
 
 
+@app.get("/api/config")
+def config():
+    return jsonify({
+        "turnstileSiteKey": TURNSTILE_SITE_KEY,
+        "turnstileEnabled": not is_dummy_turnstile(),
+    })
+
+
 @app.post("/api/auth")
 def auth():
     data = request.get_json(silent=True) or {}
@@ -273,7 +301,7 @@ def verify():
     ip = request.headers.get("x-forwarded-for") or request.remote_addr
     if not user or not pwd:
         return jsonify({"success": False, "message": "Credentials required"}), 400
-    if cf and not verify_turnstile(cf, ip):
+    if not is_dummy_turnstile() and not verify_turnstile(cf, ip):
         return jsonify({"success": False, "message": "Security Verification Failed"}), 403
     try:
         c = connect_smtp(user, pwd)
@@ -307,7 +335,7 @@ def send_stream():
             f'data: {json.dumps({"success": False, "error": "Invalid Request Data"})}\n\n',
             mimetype="text/event-stream",
         )
-    if cf and not verify_turnstile(cf, ip):
+    if not is_dummy_turnstile() and not verify_turnstile(cf, ip):
         return Response(
             f'data: {json.dumps({"success": False, "error": "Turnstile Verification Failed"})}\n\n',
             mimetype="text/event-stream",
@@ -330,15 +358,15 @@ def send_stream():
         except Exception:
             conn = None
         try:
-            for i in range(0, len(recipients), 5):
+            for i in range(0, len(recipients), 4):
                 if STOP_STATE["stop_requested"]:
                     yield f'data: {json.dumps({"success": False, "error": "Stopped by User"})}\n\n'
                     break
-                for idx, rec in enumerate(recipients[i : i + 5]):
+                for idx, rec in enumerate(recipients[i : i + 4]):
                     if STOP_STATE["stop_requested"]:
                         break
                     if idx > 0:
-                        time.sleep(random.uniform(0.15, 0.25))
+                        time.sleep(random.uniform(0.35, 0.75))
                     msg = make_message(
                         user,
                         s_name,
@@ -365,10 +393,10 @@ def send_stream():
                                 pass
                             conn = None
                             if attempt == 0:
-                                time.sleep(0.2)
+                                time.sleep(0.3)
                     yield f'data: {json.dumps({"success": ok, "recipient": rec["email"], "name": rec["name"], "error": err_txt if not ok else ""})}\n\n'
-                if i + 5 < len(recipients) and not STOP_STATE["stop_requested"]:
-                    time.sleep(random.uniform(0.8, 1.2))
+                if i + 4 < len(recipients) and not STOP_STATE["stop_requested"]:
+                    time.sleep(random.uniform(1.2, 2.2))
         finally:
             try:
                 if conn is not None:
