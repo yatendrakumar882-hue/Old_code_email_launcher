@@ -11,7 +11,7 @@ from email.mime.base import MIMEBase
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from flask import Flask, Response, request, stream_with_context
+from flask import Flask, Response, jsonify, request, stream_with_context
 
 app = Flask(__name__)
 application = app
@@ -29,7 +29,9 @@ def get_payload():
                 return parsed
         except Exception:
             pass
-    return dict(request.form) if request.form else {}
+    if request.form:
+        return dict(request.form)
+    return {}
 
 
 def is_valid_email(addr):
@@ -46,16 +48,16 @@ def parse_recipient(raw):
         ).strip()
     elif isinstance(raw, str):
         text = raw.strip()
-        m = re.match(r'^(?:"?([^"]*)"?\s)?<([^>]+)>$', text)
-        if m:
-            raw_name = (m.group(1) or "").strip()
-            raw_email = (m.group(2) or "").strip()
+        match = re.match(r'^(?:"?([^"]*)"?\s)?<([^>]+)>$', text)
+        if match:
+            raw_name = (match.group(1) or "").strip()
+            raw_email = (match.group(2) or "").strip()
         elif "," in text:
-            p = [x.strip() for x in text.split(",", 1)]
-            if "@" in p[0]:
-                raw_email, raw_name = p[0], (p[1] if len(p) > 1 else "")
+            parts = [x.strip() for x in text.split(",", 1)]
+            if "@" in parts[0]:
+                raw_email, raw_name = parts[0], (parts[1] if len(parts) > 1 else "")
             else:
-                raw_name, raw_email = p[0], (p[1] if len(p) > 1 else "")
+                raw_name, raw_email = parts[0], (parts[1] if len(parts) > 1 else "")
         else:
             raw_email = text
 
@@ -124,16 +126,16 @@ def to_text(html_str):
 def decode_image(data_url):
     if not isinstance(data_url, str) or not data_url:
         return None
-    m = re.match(
+    match = re.match(
         r"^data:(image/(png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$",
         data_url.strip(),
         flags=re.IGNORECASE,
     )
-    if not m:
+    if not match:
         return None
-    ext = "jpg" if m.group(2).lower() == "jpeg" else m.group(2).lower()
+    ext = "jpg" if match.group(2).lower() == "jpeg" else match.group(2).lower()
     try:
-        raw = base64.b64decode(m.group(3), validate=False)
+        raw = base64.b64decode(match.group(3), validate=False)
     except Exception:
         return None
     if not raw or len(raw) > 6 * 1024 * 1024:
@@ -206,12 +208,12 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
 
 
 def connect_smtp(user, pwd):
-    s = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
-    s.ehlo()
-    s.starttls()
-    s.ehlo()
-    s.login(user, pwd)
-    return s
+    server = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
+    server.ehlo()
+    server.starttls()
+    server.ehlo()
+    server.login(user, pwd)
+    return server
 
 
 @app.route("/", methods=["POST", "OPTIONS"])
@@ -219,6 +221,7 @@ def connect_smtp(user, pwd):
 def handle_send_stream():
     if request.method == "OPTIONS":
         return jsonify({"success": True}), 200
+
     data = get_payload()
     user = str(data.get("email") or "").strip().lower()
     pwd = re.sub(r"\s+", "", str(data.get("appPassword") or "").strip())
@@ -237,10 +240,10 @@ def handle_send_stream():
     seen = set()
     recipients = []
     for item in rec_list:
-        p = parse_recipient(item)
-        if p["email"] and is_valid_email(p["email"]) and p["email"] not in seen:
-            seen.add(p["email"])
-            recipients.append(p)
+        parsed = parse_recipient(item)
+        if parsed["email"] and is_valid_email(parsed["email"]) and parsed["email"] not in seen:
+            seen.add(parsed["email"])
+            recipients.append(parsed)
 
     @stream_with_context
     def stream():
@@ -271,8 +274,8 @@ def handle_send_stream():
                             conn.sendmail(user, [rec["email"]], msg.as_string())
                             ok = True
                             break
-                        except Exception as e:
-                            err_txt = str(e)
+                        except Exception as exc:
+                            err_txt = str(exc)
                             try:
                                 if conn is not None:
                                     conn.quit()
