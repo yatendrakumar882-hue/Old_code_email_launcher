@@ -10,4 +10,4 @@ def handle_config():
     return jsonify({
         "turnstileSiteKey": "auto",
         "turnstileEnabled": False,
-    })
+    }), 200
