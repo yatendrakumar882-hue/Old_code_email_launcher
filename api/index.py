@@ -29,10 +29,11 @@ app = Flask(
 )
 application = app
 
-SITE_PASSWORD = os.environ.get("SITE_PASSWORD", "Y##")
-TURNSTILE_SECRET_KEY = os.environ.get(
-    "TURNSTILE_SECRET_KEY", "1x0000000000000000000000000000000AA"
-)
+SITE_PASSWORD = (os.environ.get("SITE_PASSWORD") or "Y##").strip()
+TURNSTILE_SECRET_KEY = (
+    os.environ.get("TURNSTILE_SECRET_KEY")
+    or "1x0000000000000000000000000000000AA"
+).strip()
 STOP_STATE = {"stop_requested": False}
 
 
@@ -233,35 +234,23 @@ def connect_smtp(user, pwd):
     return s
 
 
-def render_page(name):
-    try:
-        return render_template(name)
-    except Exception as exc:
-        return (
-            "<!DOCTYPE html><html><body style='font-family:sans-serif;padding:2rem;'>"
-            "<h3>Template Render Fallback</h3>"
-            f"<p>Could not load <code>{name}</code>: {exc}</p>"
-            "</body></html>",
-            200,
-        )
-
-
 @app.route("/")
 @app.route("/index.html")
 def index():
-    return render_page("index.html")
+    return render_template("index.html")
 
 
 @app.route("/login")
 @app.route("/login.html")
 def login():
-    return render_page("login.html")
+    return render_template("login.html")
 
 
 @app.post("/api/auth")
 def auth():
     data = request.get_json(silent=True) or {}
-    if data.get("password") == SITE_PASSWORD:
+    entered = str(data.get("password") or "").strip()
+    if entered and entered == SITE_PASSWORD:
         return jsonify({"success": True, "message": "Authorized"})
     return jsonify({"success": False, "message": "Unauthorized Password"}), 401
 
@@ -394,9 +383,9 @@ def send_stream():
 def catch_all(path):
     if path.startswith("api/"):
         return jsonify({"success": False, "error": "Not found"}), 404
-    return render_page("index.html")
+    return render_template("index.html")
 
 
 @app.errorhandler(404)
 def on_404(_err):
-    return render_page("index.html")
+    return render_template("index.html")
