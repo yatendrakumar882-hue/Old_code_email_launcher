@@ -61,7 +61,9 @@ def parse_recipient(raw):
     raw_name = ""
     if isinstance(raw, dict):
         raw_email = str(raw.get("email") or raw.get("recipient") or "").strip()
-        raw_name = str(raw.get("name") or raw.get("fullName") or raw.get("first_name") or "").strip()
+        raw_name = str(
+            raw.get("name") or raw.get("fullName") or raw.get("first_name") or ""
+        ).strip()
     elif isinstance(raw, str):
         text = raw.strip()
         m = re.match(r'^(?:"?([^"]*)"?\s)?<([^>]+)>$', text)
@@ -86,7 +88,12 @@ def parse_recipient(raw):
     )
     first_name = formatted_name.split(" ")[0] if formatted_name else ""
     domain = clean_email.split("@", 1)[1] if "@" in clean_email else ""
-    return {"email": clean_email, "name": formatted_name, "firstName": first_name, "domain": domain}
+    return {
+        "email": clean_email,
+        "name": formatted_name,
+        "firstName": first_name,
+        "domain": domain,
+    }
 
 
 def spin_text(text):
@@ -99,6 +106,7 @@ def spin_text(text):
         def pick_one(match):
             opts = match.group(1).split("|")
             return random.choice(opts) if len(opts) > 1 else match.group(1)
+
         spun = pat.sub(pick_one, spun, count=1)
         steps += 1
     return re.sub(r"[{}]", "", spun)
@@ -155,9 +163,13 @@ def decode_image(data_url):
 
 def make_message(sender_email, sender_name, rec, subj, body, img_url):
     safe_subj = re.sub(r"[\r\n]+", " ", subj or "Hello")
-    from_hdr = email.utils.formataddr((sender_name, sender_email)) if sender_name else sender_email
+    from_hdr = (
+        email.utils.formataddr((sender_name, sender_email)) if sender_name else sender_email
+    )
     rec_name = re.sub(r'["\r\n]', "", rec.get("name") or "").strip()
-    to_hdr = email.utils.formataddr((rec_name, rec["email"])) if rec_name else rec["email"]
+    to_hdr = (
+        email.utils.formataddr((rec_name, rec["email"])) if rec_name else rec["email"]
+    )
 
     img = decode_image(img_url)
     is_html = bool(re.search(r"<[a-z][\s\S]*>", body or "", flags=re.IGNORECASE))
@@ -169,7 +181,10 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
         cid = f"img-{int(time.time() * 1000)}-{uuid.uuid4().hex[:8]}"
         b_html = body if is_html else (body or "").replace("\n", "<br>")
         sep = "<br><br>" if b_html else ""
-        full_html = f'{b_html}{sep}<img src="cid:{cid}" alt="Image" style="max-width:600px;height:auto;" />'
+        full_html = (
+            f'{b_html}{sep}<img src="cid:{cid}" alt="Image" '
+            f'style="max-width:600px;height:auto;" />'
+        )
         p_txt = to_text(body) if is_html else (body or "Image attached.")
         alt.attach(MIMEText(p_txt, "plain", "utf-8"))
         alt.attach(MIMEText(full_html, "html", "utf-8"))
@@ -189,7 +204,13 @@ def make_message(sender_email, sender_name, rec, subj, body, img_url):
     else:
         root = MIMEMultipart("alternative")
         root.attach(MIMEText(body or "", "plain", "utf-8"))
-        root.attach(MIMEText(f'<div dir="ltr">{(body or "").replace(chr(10), "<br>")}</div>', "html", "utf-8"))
+        root.attach(
+            MIMEText(
+                f'<div dir="ltr">{(body or "").replace(chr(10), "<br>")}</div>',
+                "html",
+                "utf-8",
+            )
+        )
 
     root["Subject"] = safe_subj
     root["From"] = from_hdr
@@ -302,7 +323,12 @@ def send_stream():
                     if idx > 0:
                         time.sleep(random.uniform(0.15, 0.25))
                     msg = make_message(
-                        user, s_name, rec, apply_tags(subj, rec), apply_tags(body, rec), img_url
+                        user,
+                        s_name,
+                        rec,
+                        apply_tags(subj, rec),
+                        apply_tags(body, rec),
+                        img_url,
                     )
                     ok = False
                     err_txt = ""
