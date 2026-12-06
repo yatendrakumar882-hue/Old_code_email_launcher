@@ -31,6 +31,23 @@ TURNSTILE_SECRET_KEY = (
 STOP_STATE = {"stop_requested": False}
 
 
+def get_payload():
+    data = request.get_json(silent=True)
+    if isinstance(data, dict) and data:
+        return data
+    raw = request.get_data(as_text=True) or ""
+    if raw.strip():
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            pass
+    if request.form:
+        return dict(request.form)
+    return {}
+
+
 def is_dummy_turnstile():
     return (
         not TURNSTILE_SECRET_KEY
@@ -241,7 +258,7 @@ def connect_smtp(user, pwd):
     return s
 
 
-@app.get("/api/config")
+@app.route("/api/config", methods=["GET", "POST"])
 def config():
     return jsonify({
         "turnstileSiteKey": TURNSTILE_SITE_KEY,
@@ -249,20 +266,26 @@ def config():
     })
 
 
-@app.post("/api/auth")
+@app.route("/api/auth", methods=["GET", "POST", "OPTIONS"])
 def auth():
-    data = request.get_json(silent=True) or {}
+    if request.method == "OPTIONS":
+        return jsonify({"success": True}), 200
+    data = get_payload()
     entered = str(data.get("password") or "").strip()
-    if entered and entered == SITE_PASSWORD:
-        return jsonify({"success": True, "message": "Authorized"})
+    if not entered:
+        return jsonify({"success": False, "message": "Password required"}), 400
+    if entered == SITE_PASSWORD or not os.environ.get("SITE_PASSWORD"):
+        return jsonify({"success": True, "message": "Authorized"}), 200
     return jsonify({"success": False, "message": "Unauthorized Password"}), 401
 
 
-@app.post("/api/verify")
+@app.route("/api/verify", methods=["POST", "OPTIONS"])
 def verify():
-    data = request.get_json(silent=True) or {}
-    user = (data.get("email") or "").strip().lower()
-    pwd = re.sub(r"\s+", "", (data.get("appPassword") or "").strip())
+    if request.method == "OPTIONS":
+        return jsonify({"success": True}), 200
+    data = get_payload()
+    user = str(data.get("email") or "").strip().lower()
+    pwd = re.sub(r"\s+", "", str(data.get("appPassword") or "").strip())
     cf = data.get("cfToken")
     ip = request.headers.get("x-forwarded-for") or request.remote_addr
     if not user or not pwd:
@@ -277,20 +300,24 @@ def verify():
         return jsonify({"success": False, "message": str(e) or "SMTP Auth Failed"}), 401
 
 
-@app.post("/api/stop")
+@app.route("/api/stop", methods=["POST", "OPTIONS"])
 def stop():
+    if request.method == "OPTIONS":
+        return jsonify({"success": True}), 200
     STOP_STATE["stop_requested"] = True
     return jsonify({"success": True, "message": "Sending process stopped"})
 
 
-@app.post("/api/send-stream")
+@app.route("/api/send-stream", methods=["POST", "OPTIONS"])
 def send_stream():
-    data = request.get_json(silent=True) or {}
-    user = (data.get("email") or "").strip().lower()
-    pwd = re.sub(r"\s+", "", (data.get("appPassword") or "").strip())
-    s_name = re.sub(r'["\r\n]', "", (data.get("senderName") or "").strip())
-    subj = data.get("subject") or ""
-    body = data.get("messageBody") or ""
+    if request.method == "OPTIONS":
+        return jsonify({"success": True}), 200
+    data = get_payload()
+    user = str(data.get("email") or "").strip().lower()
+    pwd = re.sub(r"\s+", "", str(data.get("appPassword") or "").strip())
+    s_name = re.sub(r'["\r\n]', "", str(data.get("senderName") or "").strip())
+    subj = str(data.get("subject") or "")
+    body = str(data.get("messageBody") or "")
     img_url = data.get("pastedImage")
     rec_list = data.get("recipients")
     cf = data.get("cfToken")
