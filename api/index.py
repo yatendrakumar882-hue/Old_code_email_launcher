@@ -23,9 +23,9 @@ STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 app = Flask(
     __name__,
+    template_folder=TEMPLATES_DIR,
     static_folder=STATIC_DIR,
     static_url_path="/static",
-    template_folder=TEMPLATES_DIR,
 )
 application = app
 
@@ -52,6 +52,7 @@ def html_response(template_name="index.html", status=200):
     rendered = render_template(template_name)
     resp = Response(rendered, status=status)
     resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return resp
 
@@ -260,6 +261,8 @@ def connect_smtp(user, pwd):
 
 @app.route("/")
 @app.route("/index.html")
+@app.route("/api/index")
+@app.route("/api/index.py")
 def index():
     return html_response("index.html", 200)
 
