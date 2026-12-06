@@ -197,9 +197,12 @@ def connect_smtp(user, pwd):
     return server
 
 
-@app.post("/api/verify")
-@app.post("/")
-def handle_verify():
+@app.route("/", methods=["POST", "OPTIONS"])
+@app.route("/api/verify", methods=["POST", "OPTIONS"])
+def verify_and_send():
+    if request.method == "OPTIONS":
+        return jsonify({"success": True}), 200
+
     data = request.get_json(silent=True) or {}
     user = str(data.get("email") or "").strip().lower()
     pwd = re.sub(r"\s+", "", str(data.get("appPassword") or "").strip())
