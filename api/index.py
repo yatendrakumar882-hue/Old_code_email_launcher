@@ -375,6 +375,13 @@ def send_stream():
     )
 
 
+@app.route("/<path:path>")
+def catch_all(path):
+    if path.startswith("api/"):
+        return jsonify({"success": False, "error": "Not found"}), 404
+    return render_template("index.html")
+
+
 @app.errorhandler(404)
 def on_404(_err):
     return render_template("index.html")
