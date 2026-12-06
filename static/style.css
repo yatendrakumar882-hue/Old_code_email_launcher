@@ -6,7 +6,7 @@
 
 body {
     font-family: 'Outfit', sans-serif;
-    background: #f1f5f9;
+    background: #eef4fb;
     color: #0f172a;
     min-height: 100vh;
 }
@@ -72,7 +72,7 @@ body {
 }
 
 .app-container {
-    max-width: 1200px;
+    max-width: 1120px;
     margin: 0 auto;
     padding: 1.5rem;
 }
@@ -81,19 +81,17 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #ffffff;
-    padding: 1rem 1.5rem;
-    border-radius: 14px;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
-    margin-bottom: 1.5rem;
+    padding: 0.5rem 0 1rem;
+    margin-bottom: 0.75rem;
 }
 
 .app-header h1 {
-    font-size: 1.25rem;
+    font-size: 1.35rem;
+    font-weight: 700;
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    color: #0f172a;
+    color: #1d4ed8;
 }
 
 .dashboard-header {
@@ -101,17 +99,19 @@ body {
 }
 
 .dashboard-header h2 {
-    font-size: 1.15rem;
-    color: #1e293b;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #0f172a;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
 }
 
 .dashboard-grid {
     display: grid;
-    grid-template-columns: 1.35fr 1fr;
-    gap: 1.25rem;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 1.35rem;
+    align-items: start;
 }
 
 @media (max-width: 900px) {
@@ -123,19 +123,20 @@ body {
 .right-column {
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 1.35rem;
 }
 
 .card {
     background: #ffffff;
-    border-radius: 14px;
-    padding: 1.35rem;
-    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+    border-radius: 16px;
+    padding: 1.5rem;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 
 .card h3 {
-    font-size: 1rem;
-    margin-bottom: 1rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin-bottom: 1.1rem;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -146,7 +147,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.25rem;
 }
 
 .card-header-flex h3 {
@@ -165,13 +166,13 @@ body {
 .help-subtext {
     font-size: 0.82rem;
     color: #64748b;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.8rem;
 }
 
 .form-row {
     display: flex;
     gap: 1rem;
-    margin-bottom: 0.9rem;
+    margin-bottom: 0.95rem;
 }
 
 @media (max-width: 640px) {
@@ -198,7 +199,7 @@ body {
 }
 
 .form-group label {
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     font-weight: 500;
     color: #334155;
     margin-bottom: 0.4rem;
@@ -211,7 +212,7 @@ textarea {
     width: 100%;
     padding: 0.65rem 0.85rem;
     border: 1px solid #cbd5e1;
-    border-radius: 9px;
+    border-radius: 10px;
     font-family: inherit;
     font-size: 0.92rem;
     color: #0f172a;
@@ -227,7 +228,7 @@ textarea:focus {
 }
 
 textarea {
-    min-height: 165px;
+    min-height: 170px;
     resize: vertical;
 }
 
@@ -249,7 +250,7 @@ textarea {
 
 .btn {
     border: none;
-    border-radius: 9px;
+    border-radius: 10px;
     font-family: inherit;
     font-weight: 600;
     cursor: pointer;
@@ -272,19 +273,19 @@ textarea {
 }
 
 .btn-success {
-    background: #16a34a;
+    background: #10b981;
     color: #ffffff;
-    padding: 0.75rem 1.2rem;
+    padding: 0.8rem 1.2rem;
 }
 
 .btn-danger {
     background: #dc2626;
     color: #ffffff;
-    padding: 0.75rem 1.2rem;
+    padding: 0.8rem 1.2rem;
 }
 
 .btn-outline {
-    background: transparent;
+    background: #ffffff;
     border: 1px solid #cbd5e1;
     color: #334155;
     padding: 0.45rem 0.85rem;
@@ -318,41 +319,44 @@ textarea {
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 0.6rem;
-    margin-bottom: 0.9rem;
+    gap: 0.65rem;
+    margin-bottom: 1rem;
 }
 
 .stat-box {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
-    padding: 0.65rem 0.5rem;
+    padding: 0.7rem 0.4rem;
     text-align: center;
 }
 
 .stat-label {
     display: block;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 600;
     color: #64748b;
+    text-transform: uppercase;
 }
 
 .stat-value {
     display: block;
-    font-size: 1.15rem;
+    font-size: 1.25rem;
     font-weight: 700;
-    margin-top: 0.15rem;
+    margin-top: 0.2rem;
+    color: #1d4ed8;
 }
 
 .stat-box.success .stat-value {
-    color: #16a34a;
+    color: #10b981;
 }
 
 .stat-box.danger .stat-value {
-    color: #dc2626;
+    color: #ef4444;
 }
 
 .stat-box.warning .stat-value {
-    color: #d97706;
+    color: #f59e0b;
 }
 
 .progress-bar-container {
@@ -361,20 +365,22 @@ textarea {
     background: #e2e8f0;
     border-radius: 999px;
     overflow: hidden;
-    margin-bottom: 0.85rem;
+    margin-bottom: 0.9rem;
 }
 
 .progress-bar {
     height: 100%;
-    background: #16a34a;
+    background: #10b981;
     transition: width 0.25s ease;
 }
 
 .status-indicator {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 0.5rem;
     font-size: 0.88rem;
+    font-weight: 500;
     color: #334155;
     margin-bottom: 1rem;
 }
@@ -393,13 +399,13 @@ textarea {
 }
 
 .text-success {
-    color: #16a34a;
+    color: #10b981;
 }
 
 .text-danger {
-    color: #dc2626;
+    color: #ef4444;
 }
 
 .text-warning {
-    color: #d97706;
+    color: #f59e0b;
 }
