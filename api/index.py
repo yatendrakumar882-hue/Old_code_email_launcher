@@ -35,7 +35,7 @@ TURNSTILE_SECRET_KEY = os.environ.get(
 STOP_STATE = {"stop_requested": False}
 
 
-def verify_turnstile_token(token: str, remote_ip: str | None) -> bool:
+def verify_turnstile_token(token, remote_ip):
     if not token or TURNSTILE_SECRET_KEY.startswith("1x0000000000000000000000000000000AA"):
         return True
 
@@ -58,11 +58,11 @@ def verify_turnstile_token(token: str, remote_ip: str | None) -> bool:
         return False
 
 
-def is_valid_email(addr: str) -> bool:
+def is_valid_email(addr):
     return bool(re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$", addr or ""))
 
 
-def parse_recipient_data(raw) -> dict:
+def parse_recipient_data(raw):
     raw_email = ""
     raw_name = ""
 
@@ -110,7 +110,7 @@ def parse_recipient_data(raw) -> dict:
     }
 
 
-def parse_spintax(text: str) -> str:
+def parse_spintax(text):
     if not text:
         return ""
     spun = str(text)
@@ -131,7 +131,7 @@ def parse_spintax(text: str) -> str:
     return re.sub(r"[{}]", "", spun)
 
 
-def personalize_content(template: str, recipient: dict) -> str:
+def personalize_content(template, recipient):
     if not template:
         return ""
     content = parse_spintax(template)
@@ -156,7 +156,7 @@ def personalize_content(template: str, recipient: dict) -> str:
     return content
 
 
-def html_to_plain_text(html_str: str) -> str:
+def html_to_plain_text(html_str):
     text = re.sub(r"<style[\s\S]*?</style>", "", html_str or "", flags=re.IGNORECASE)
     text = re.sub(r"<script[\s\S]*?</script>", "", text, flags=re.IGNORECASE)
     text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
@@ -173,7 +173,7 @@ def html_to_plain_text(html_str: str) -> str:
     return text
 
 
-def parse_data_url_image(data_url: str | None) -> dict | None:
+def parse_data_url_image(data_url):
     if not isinstance(data_url, str) or not data_url:
         return None
 
@@ -206,13 +206,13 @@ def parse_data_url_image(data_url: str | None) -> dict | None:
 
 
 def build_mime_message(
-    clean_email: str,
-    clean_sender_name: str,
-    recipient: dict,
-    personalized_subject: str,
-    personalized_body: str,
-    pasted_image: str | None,
-) -> MIMEMultipart:
+    clean_email,
+    clean_sender_name,
+    recipient,
+    personalized_subject,
+    personalized_body,
+    pasted_image,
+):
     safe_subject = re.sub(r"[\r\n]+", " ", personalized_subject or "Hello")
     from_header = (
         email.utils.formataddr((clean_sender_name, clean_email))
@@ -289,7 +289,7 @@ def build_mime_message(
     return root_msg
 
 
-def open_smtp_connection(clean_email: str, clean_pass: str) -> smtplib.SMTP:
+def open_smtp_connection(clean_email, clean_pass):
     server = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
     server.ehlo()
     server.starttls()
@@ -301,6 +301,11 @@ def open_smtp_connection(clean_email: str, clean_pass: str) -> smtplib.SMTP:
 @app.get("/")
 def home_page():
     return render_template("index.html")
+
+
+@app.get("/login")
+def login_page():
+    return render_template("login.html")
 
 
 @app.post("/api/auth")
