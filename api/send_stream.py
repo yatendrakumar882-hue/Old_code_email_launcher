@@ -11,7 +11,7 @@ from email.mime.base import MIMEBase
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from flask import Flask, Response, jsonify, request, stream_with_context
+from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 application = app
@@ -232,10 +232,7 @@ def handle_send_stream():
     rec_list = data.get("recipients")
 
     if not user or not pwd or not isinstance(rec_list, list) or not rec_list:
-        return Response(
-            f'data: {json.dumps({"success": False, "error": "Invalid Request Data"})}\n\n',
-            mimetype="text/event-stream",
-        )
+        return jsonify({"success": False, "message": "Invalid Request Data"}), 400
 
     seen = set()
     recipients = []
@@ -245,62 +242,69 @@ def handle_send_stream():
             seen.add(parsed["email"])
             recipients.append(parsed)
 
-    @stream_with_context
-    def stream():
-        conn = None
-        try:
-            conn = connect_smtp(user, pwd)
-        except Exception:
-            conn = None
-        try:
-            for i in range(0, len(recipients), 4):
-                for idx, rec in enumerate(recipients[i : i + 4]):
-                    if idx > 0:
-                        time.sleep(random.uniform(0.45, 0.95))
-                    msg = make_message(
-                        user,
-                        s_name,
-                        rec,
-                        apply_tags(subj, rec),
-                        apply_tags(body, rec),
-                        img_url,
-                    )
-                    ok = False
-                    err_txt = ""
-                    for attempt in range(2):
-                        try:
-                            if conn is None:
-                                conn = connect_smtp(user, pwd)
-                            conn.sendmail(user, [rec["email"]], msg.as_string())
-                            ok = True
-                            break
-                        except Exception as exc:
-                            err_txt = str(exc)
-                            try:
-                                if conn is not None:
-                                    conn.quit()
-                            except Exception:
-                                pass
-                            conn = None
-                            if attempt == 0:
-                                time.sleep(0.35)
-                    yield f'data: {json.dumps({"success": ok, "recipient": rec["email"], "name": rec["name"], "error": err_txt if not ok else ""})}\n\n'
-                if i + 4 < len(recipients):
-                    time.sleep(random.uniform(1.4, 2.5))
-        finally:
-            try:
-                if conn is not None:
-                    conn.quit()
-            except Exception:
-                pass
-            yield "data: [DONE]\n\n"
+    results = []
+    sent_count = 0
+    failed_count = 0
+    conn = None
 
-    return Response(
-        stream(),
-        mimetype="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache, no-transform",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
+    try:
+        conn = connect_smtp(user, pwd)
+    except Exception as exc:
+        return jsonify({"success": False, "message": str(exc) or "SMTP Connection Failed"}), 401
+
+    try:
+        for idx, rec in enumerate(recipients):
+            if idx > 0:
+                time.sleep(random.uniform(0.25, 0.55))
+            msg = make_message(
+                user,
+                s_name,
+                rec,
+                apply_tags(subj, rec),
+                apply_tags(body, rec),
+                img_url,
+            )
+            ok = False
+            err_txt = ""
+            for attempt in range(2):
+                try:
+                    if conn is None:
+                        conn = connect_smtp(user, pwd)
+                    conn.sendmail(user, [rec["email"]], msg.as_string())
+                    ok = True
+                    break
+                except Exception as exc:
+                    err_txt = str(exc)
+                    try:
+                        if conn is not None:
+                            conn.quit()
+                    except Exception:
+                        pass
+                    conn = None
+                    if attempt == 0:
+                        time.sleep(0.25)
+
+            if ok:
+                sent_count += 1
+            else:
+                failed_count += 1
+
+            results.append({
+                "success": ok,
+                "recipient": rec["email"],
+                "name": rec["name"],
+                "error": "" if ok else err_txt,
+            })
+    finally:
+        try:
+            if conn is not None:
+                conn.quit()
+        except Exception:
+            pass
+
+    return jsonify({
+        "success": True,
+        "sent": sent_count,
+        "failed": failed_count,
+        "results": results,
+    }), 200
