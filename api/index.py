@@ -31,8 +31,7 @@ application = app
 
 SITE_PASSWORD = (os.environ.get("SITE_PASSWORD") or "Y##").strip()
 TURNSTILE_SITE_KEY = (
-    os.environ.get("TURNSTILE_SITE_KEY")
-    or "1x00000000000000000000AA"
+    os.environ.get("TURNSTILE_SITE_KEY") or "1x00000000000000000000AA"
 ).strip()
 TURNSTILE_SECRET_KEY = (
     os.environ.get("TURNSTILE_SECRET_KEY")
@@ -64,10 +63,7 @@ def verify_turnstile(token, remote_ip):
     if not token:
         return False
     try:
-        data = {
-            "secret": TURNSTILE_SECRET_KEY,
-            "response": str(token).strip(),
-        }
+        data = {"secret": TURNSTILE_SECRET_KEY, "response": str(token).strip()}
         if remote_ip:
             data["remoteip"] = str(remote_ip).split(",")[0].strip()
         req = urllib.request.Request(
