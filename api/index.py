@@ -16,9 +16,9 @@ from email.mime.text import MIMEText
 import requests
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STATIC_DIR = os.path.join(BASE_DIR, "static")
-TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+STATIC_DIR = os.path.join(ROOT_DIR, "static")
+TEMPLATES_DIR = os.path.join(ROOT_DIR, "templates")
 
 app = Flask(
     __name__,
@@ -490,8 +490,3 @@ def api_send_stream():
 @app.errorhandler(404)
 def fallback_404(_err):
     return render_template("index.html")
-
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 3000))
-    app.run(host="0.0.0.0", port=port, debug=False)
