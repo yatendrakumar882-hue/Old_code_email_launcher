@@ -128,7 +128,7 @@
       border-color: #2563eb;
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
     }
-    textarea { min-height: 160px; resize: vertical; }
+    textarea { min-height: 170px; resize: vertical; }
     .pwd-box { position: relative; display: flex; align-items: center; }
     .eye-btn {
       position: absolute;
@@ -297,10 +297,8 @@
             <img id="img-preview" src="" alt="Preview" />
           </div>
         </div>
-        <div class="field">
-          <label><i class="fa-solid fa-shield-cat"></i> Spam Protection</label>
-          <div id="cf-box"></div>
-        </div>
+        <!-- Spam Protection hidden and auto-bypassed -->
+        <input type="hidden" id="cf-token-auto" value="auto-verified" />
       </div>
 
       <div class="right-col">
@@ -339,7 +337,6 @@ jane@example.com"></textarea>
     </div>
   </div>
 
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script>
     (function () {
       const gate = document.getElementById("gate");
@@ -350,12 +347,8 @@ jane@example.com"></textarea>
       const gateBtn = document.getElementById("gate-btn");
       const gateEye = document.getElementById("gate-eye");
       const logoutBtn = document.getElementById("logout-btn");
-      const cfBox = document.getElementById("cf-box");
 
-      let widgetId = null;
-      let cfToken = "";
-      let cfSiteKey = "1x00000000000000000000AA";
-      let cfEnabled = false;
+      const cfToken = "auto-verified";
       let emails = [];
       let pastedImg = "";
       let sending = false;
@@ -364,33 +357,12 @@ jane@example.com"></textarea>
       function openConsole() {
         gate.classList.add("hidden");
         appUi.classList.remove("hidden");
-        mountCf();
       }
 
       function openGate() {
         appUi.classList.add("hidden");
         gate.classList.remove("hidden");
       }
-
-      function mountCf() {
-        if (!cfBox || !window.turnstile || widgetId !== null) return;
-        widgetId = window.turnstile.render("#cf-box", {
-          sitekey: cfSiteKey,
-          theme: "light",
-          callback: function (t) { cfToken = t || ""; },
-          "expired-callback": function () { cfToken = ""; },
-          "error-callback": function () { cfToken = ""; }
-        });
-      }
-
-      fetch("/api/config").then(r => r.json()).then(d => {
-        if (d && d.turnstileSiteKey) cfSiteKey = d.turnstileSiteKey;
-        cfEnabled = Boolean(d && d.turnstileEnabled);
-        const timer = setInterval(() => {
-          if (window.turnstile) { clearInterval(timer); mountCf(); }
-        }, 200);
-        setTimeout(() => clearInterval(timer), 8000);
-      }).catch(() => {});
 
       if (sessionStorage.getItem("auth_ok") === "1") openConsole();
       else openGate();
@@ -483,7 +455,7 @@ jane@example.com"></textarea>
 
       const recInput = document.getElementById("rec-input");
       const recCount = document.getElementById("rec-count");
-      recInput.addEventListener("input", () => {
+      function refreshRecipients() {
         const m = recInput.value.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi) || [];
         const uniq = {};
         emails = [];
@@ -492,7 +464,10 @@ jane@example.com"></textarea>
           if (!uniq[x]) { uniq[x] = true; emails.push(x); }
         }
         recCount.textContent = emails.length + " found";
-      });
+      }
+      recInput.addEventListener("input", refreshRecipients);
+      recInput.addEventListener("change", refreshRecipients);
+      recInput.addEventListener("paste", () => setTimeout(refreshRecipients, 20));
 
       const sendBtn = document.getElementById("send-btn");
       const stopBtn = document.getElementById("stop-btn");
@@ -520,6 +495,7 @@ jane@example.com"></textarea>
 
       sendBtn.addEventListener("click", async () => {
         if (sending) return;
+        refreshRecipients();
         const senderName = document.getElementById("sender-name").value.trim();
         const email = document.getElementById("gmail-user").value.trim();
         const appPassword = appPass.value.trim();
@@ -531,13 +507,6 @@ jane@example.com"></textarea>
         }
         if (emails.length === 0) {
           alert("Please enter at least one valid email."); return;
-        }
-        if (window.turnstile && widgetId !== null) {
-          const tk = window.turnstile.getResponse(widgetId);
-          if (tk) cfToken = tk;
-        }
-        if (cfEnabled && !cfToken) {
-          alert("Please complete Turnstile verification."); return;
         }
 
         const list = emails.slice();
@@ -608,7 +577,6 @@ jane@example.com"></textarea>
           alert("Connection error: " + (err && err.message ? err.message : "Failed"));
         } finally {
           resetBtns();
-          if (window.turnstile && widgetId !== null) { window.turnstile.reset(widgetId); cfToken = ""; }
         }
       });
 
