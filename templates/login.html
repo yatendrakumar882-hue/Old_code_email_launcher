@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Secure Mail Console</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <div id="password-gate" class="password-gate">
+        <div class="gate-card fade-in">
+            <div class="gate-icon">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+            <h2>Access Protected</h2>
+            <p>Enter the password to continue</p>
+            <form id="login-page-form" autocomplete="off">
+                <div class="form-group">
+                    <div class="password-wrapper">
+                        <input type="password" id="login-password" placeholder="Enter password..." autocomplete="off" required>
+                        <button type="button" id="toggle-login-password" class="icon-button">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="login-error" class="gate-error hidden">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span>Incorrect password</span>
+                </div>
+                <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">
+                    <i class="fa-solid fa-arrow-right-to-bracket"></i> Enter
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('login-page-form');
+            const input = document.getElementById('login-password');
+            const errBox = document.getElementById('login-error');
+            const btn = document.getElementById('login-submit-btn');
+            const toggleBtn = document.getElementById('toggle-login-password');
+
+            if (sessionStorage.getItem('authenticated') === 'true') {
+                window.location.href = '/';
+                return;
+            }
+
+            toggleBtn?.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (!input) return;
+                const isPwd = input.getAttribute('type') === 'password';
+                input.setAttribute('type', isPwd ? 'text' : 'password');
+                toggleBtn.innerHTML = isPwd
+                    ? '<i class="fa-regular fa-eye-slash"></i>'
+                    : '<i class="fa-regular fa-eye"></i>';
+            });
+
+            form?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const password = (input?.value || '').trim();
+                if (!password) return;
+
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
+                errBox?.classList.add('hidden');
+
+                try {
+                    const res = await fetch('/api/auth', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        sessionStorage.setItem('authenticated', 'true');
+                        window.location.href = '/';
+                    } else {
+                        errBox?.classList.remove('hidden');
+                        input.value = '';
+                        input.focus();
+                    }
+                } catch {
+                    alert('Connection error.');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Enter';
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>
