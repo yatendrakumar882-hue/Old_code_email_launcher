@@ -154,7 +154,7 @@
     }
     .btn:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn-blue { background: #2563eb; color: #ffffff; width: 100%; }
-    .btn-green { background: #10b981; color: #ffffff; flex: 1; }
+    .btn-green { background: #10b981; color: #ffffff; width: 100%; }
     .btn-red { background: #dc2626; color: #ffffff; padding: 6px 12px; font-size: 12px; }
     .btn-out {
       background: #ffffff;
@@ -320,7 +320,7 @@ jane@example.com"></textarea>
           </div>
           <div class="bar-wrap"><div id="prog-bar" class="bar"></div></div>
           <div id="status-txt" class="status-line">Ready to send</div>
-          <button type="button" id="send-btn" class="btn btn-green" style="width:100%;">
+          <button type="button" id="send-btn" class="btn btn-green">
             <i class="fa-solid fa-paper-plane"></i> Send All
           </button>
         </div>
@@ -491,26 +491,17 @@ jane@example.com"></textarea>
         statusTxt.textContent = "Sending emails...";
 
         try {
-          const vRes = await fetch("/api/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, appPassword })
-          });
-          const vText = await vRes.text();
-          let vOut = null;
-          try { vOut = JSON.parse(vText); } catch { throw new Error(vText.slice(0, 80) || "Verify failed"); }
-          if (!vOut || !vOut.success) {
-            alert((vOut && vOut.message) || "SMTP verification failed.");
-            statusTxt.textContent = "Ready to send";
-            return;
-          }
-
-          const resp = await fetch("/api/send", {
+          const resp = await fetch("/api/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              email, appPassword, senderName, subject, messageBody,
-              pastedImage: pastedImg, recipients: list
+              email,
+              appPassword,
+              senderName,
+              subject,
+              messageBody,
+              pastedImage: pastedImg,
+              recipients: list
             })
           });
           const rawText = await resp.text();
