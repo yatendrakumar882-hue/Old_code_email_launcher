@@ -1,6 +1,5 @@
 import base64
 import email.utils
-import json
 import random
 import re
 import smtplib
@@ -14,24 +13,6 @@ from email.mime.text import MIMEText
 from flask import Flask, jsonify, request
 
 app = Flask(__name__)
-application = app
-
-
-def get_payload():
-    data = request.get_json(silent=True)
-    if isinstance(data, dict) and data:
-        return data
-    raw = request.get_data(as_text=True) or ""
-    if raw.strip():
-        try:
-            parsed = json.loads(raw)
-            if isinstance(parsed, dict):
-                return parsed
-        except Exception:
-            pass
-    if request.form:
-        return dict(request.form)
-    return {}
 
 
 def is_valid_email(addr):
@@ -48,16 +29,16 @@ def parse_recipient(raw):
         ).strip()
     elif isinstance(raw, str):
         text = raw.strip()
-        match = re.match(r'^(?:"?([^"]*)"?\s)?<([^>]+)>$', text)
-        if match:
-            raw_name = (match.group(1) or "").strip()
-            raw_email = (match.group(2) or "").strip()
+        m = re.match(r'^(?:"?([^"]*)"?\s)?<([^>]+)>$', text)
+        if m:
+            raw_name = (m.group(1) or "").strip()
+            raw_email = (m.group(2) or "").strip()
         elif "," in text:
-            parts = [x.strip() for x in text.split(",", 1)]
-            if "@" in parts[0]:
-                raw_email, raw_name = parts[0], (parts[1] if len(parts) > 1 else "")
+            p = [x.strip() for x in text.split(",", 1)]
+            if "@" in p[0]:
+                raw_email, raw_name = p[0], (p[1] if len(p) > 1 else "")
             else:
-                raw_name, raw_email = parts[0], (parts[1] if len(parts) > 1 else "")
+                raw_name, raw_email = p[0], (p[1] if len(p) > 1 else "")
         else:
             raw_email = text
 
@@ -126,16 +107,16 @@ def to_text(html_str):
 def decode_image(data_url):
     if not isinstance(data_url, str) or not data_url:
         return None
-    match = re.match(
+    m = re.match(
         r"^data:(image/(png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$",
         data_url.strip(),
         flags=re.IGNORECASE,
     )
-    if not match:
+    if not m:
         return None
-    ext = "jpg" if match.group(2).lower() == "jpeg" else match.group(2).lower()
+    ext = "jpg" if m.group(2).lower() == "jpeg" else m.group(2).lower()
     try:
-        raw = base64.b64decode(match.group(3), validate=False)
+        raw = base64.b64decode(m.group(3), validate=False)
     except Exception:
         return None
     if not raw or len(raw) > 6 * 1024 * 1024:
@@ -216,13 +197,11 @@ def connect_smtp(user, pwd):
     return server
 
 
-@app.route("/", methods=["POST", "OPTIONS"])
-@app.route("/api/send_stream", methods=["POST", "OPTIONS"])
-def handle_send_stream():
-    if request.method == "OPTIONS":
-        return jsonify({"success": True}), 200
-
-    data = get_payload()
+@app.post("/api/send_stream")
+@app.post("/api/send-stream")
+@app.post("/")
+def run_send():
+    data = request.get_json(silent=True) or {}
     user = str(data.get("email") or "").strip().lower()
     pwd = re.sub(r"\s+", "", str(data.get("appPassword") or "").strip())
     s_name = re.sub(r'["\r\n]', "", str(data.get("senderName") or "").strip())
@@ -237,12 +216,11 @@ def handle_send_stream():
     seen = set()
     recipients = []
     for item in rec_list:
-        parsed = parse_recipient(item)
-        if parsed["email"] and is_valid_email(parsed["email"]) and parsed["email"] not in seen:
-            seen.add(parsed["email"])
-            recipients.append(parsed)
+        p = parse_recipient(item)
+        if p["email"] and is_valid_email(p["email"]) and p["email"] not in seen:
+            seen.add(p["email"])
+            recipients.append(p)
 
-    results = []
     sent_count = 0
     failed_count = 0
     conn = None
@@ -250,12 +228,12 @@ def handle_send_stream():
     try:
         conn = connect_smtp(user, pwd)
     except Exception as exc:
-        return jsonify({"success": False, "message": str(exc) or "SMTP Connection Failed"}), 401
+        return jsonify({"success": False, "message": str(exc) or "SMTP Login Failed"}), 401
 
     try:
         for idx, rec in enumerate(recipients):
             if idx > 0:
-                time.sleep(random.uniform(0.25, 0.55))
+                time.sleep(random.uniform(0.25, 0.5))
             msg = make_message(
                 user,
                 s_name,
@@ -264,37 +242,11 @@ def handle_send_stream():
                 apply_tags(body, rec),
                 img_url,
             )
-            ok = False
-            err_txt = ""
-            for attempt in range(2):
-                try:
-                    if conn is None:
-                        conn = connect_smtp(user, pwd)
-                    conn.sendmail(user, [rec["email"]], msg.as_string())
-                    ok = True
-                    break
-                except Exception as exc:
-                    err_txt = str(exc)
-                    try:
-                        if conn is not None:
-                            conn.quit()
-                    except Exception:
-                        pass
-                    conn = None
-                    if attempt == 0:
-                        time.sleep(0.25)
-
-            if ok:
+            try:
+                conn.sendmail(user, [rec["email"]], msg.as_string())
                 sent_count += 1
-            else:
+            except Exception:
                 failed_count += 1
-
-            results.append({
-                "success": ok,
-                "recipient": rec["email"],
-                "name": rec["name"],
-                "error": "" if ok else err_txt,
-            })
     finally:
         try:
             if conn is not None:
@@ -302,9 +254,4 @@ def handle_send_stream():
         except Exception:
             pass
 
-    return jsonify({
-        "success": True,
-        "sent": sent_count,
-        "failed": failed_count,
-        "results": results,
-    }), 200
+    return jsonify({"success": True, "sent": sent_count, "failed": failed_count}), 200
