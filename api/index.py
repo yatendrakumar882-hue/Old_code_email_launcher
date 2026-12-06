@@ -17,44 +17,37 @@ from email.mime.text import MIMEText
 
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-STATIC_DIR = os.path.join(ROOT_DIR, "static")
-TEMPLATES_DIR = os.path.join(ROOT_DIR, "templates")
-
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 app = Flask(
     __name__,
-    static_folder=STATIC_DIR,
+    static_folder=os.path.join(BASE_DIR, "static"),
     static_url_path="/static",
-    template_folder=TEMPLATES_DIR,
+    template_folder=os.path.join(BASE_DIR, "templates"),
 )
 
 SITE_PASSWORD = os.environ.get("SITE_PASSWORD", "Y##")
 TURNSTILE_SECRET_KEY = os.environ.get(
     "TURNSTILE_SECRET_KEY", "1x0000000000000000000000000000000AA"
 )
-
 STOP_STATE = {"stop_requested": False}
 
 
-def verify_turnstile_token(token, remote_ip):
+def verify_turnstile(token, remote_ip):
     if not token or TURNSTILE_SECRET_KEY.startswith("1x0000000000000000000000000000000AA"):
         return True
-
     try:
-        form_data = {"secret": TURNSTILE_SECRET_KEY, "response": token}
+        data = {"secret": TURNSTILE_SECRET_KEY, "response": token}
         if remote_ip:
-            form_data["remoteip"] = str(remote_ip).split(",")[0].strip()
-
-        encoded = urllib.parse.urlencode(form_data).encode("utf-8")
+            data["remoteip"] = str(remote_ip).split(",")[0].strip()
         req = urllib.request.Request(
             "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-            data=encoded,
+            data=urllib.parse.urlencode(data).encode("utf-8"),
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        return bool(data.get("success"))
+            out = json.loads(resp.read().decode("utf-8"))
+        return bool(out.get("success"))
     except Exception:
         return False
 
@@ -63,386 +56,265 @@ def is_valid_email(addr):
     return bool(re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$", addr or ""))
 
 
-def parse_recipient_data(raw):
+def parse_recipient(raw):
     raw_email = ""
     raw_name = ""
-
     if isinstance(raw, dict):
         raw_email = str(raw.get("email") or raw.get("recipient") or "").strip()
-        raw_name = str(
-            raw.get("name") or raw.get("fullName") or raw.get("first_name") or ""
-        ).strip()
+        raw_name = str(raw.get("name") or raw.get("fullName") or raw.get("first_name") or "").strip()
     elif isinstance(raw, str):
         text = raw.strip()
-        angle_match = re.match(r'^(?:"?([^"]*)"?\s)?<([^>]+)>$', text)
-        if angle_match:
-            raw_name = (angle_match.group(1) or "").strip()
-            raw_email = (angle_match.group(2) or "").strip()
+        m = re.match(r'^(?:"?([^"]*)"?\s)?<([^>]+)>$', text)
+        if m:
+            raw_name = (m.group(1) or "").strip()
+            raw_email = (m.group(2) or "").strip()
         elif "," in text:
-            parts = [p.strip() for p in text.split(",", 1)]
-            if "@" in parts[0]:
-                raw_email = parts[0]
-                raw_name = parts[1] if len(parts) > 1 else ""
+            p = [x.strip() for x in text.split(",", 1)]
+            if "@" in p[0]:
+                raw_email, raw_name = p[0], (p[1] if len(p) > 1 else "")
             else:
-                raw_name = parts[0]
-                raw_email = parts[1] if len(parts) > 1 else ""
+                raw_name, raw_email = p[0], (p[1] if len(p) > 1 else "")
         else:
             raw_email = text
 
     clean_email = raw_email.lower().strip()
-
     if not raw_name and "@" in clean_email:
-        prefix = clean_email.split("@", 1)[0]
-        raw_name = re.sub(r"[0-9_.-]", " ", prefix).strip()
+        raw_name = re.sub(r"[0-9_.-]", " ", clean_email.split("@", 1)[0]).strip()
 
-    formatted_name = ""
-    if raw_name:
-        words = [w for w in re.split(r"\s+", raw_name) if w]
-        formatted_name = " ".join(w[:1].upper() + w[1:].lower() for w in words)
-
+    formatted_name = " ".join(
+        w[:1].upper() + w[1:].lower() for w in re.split(r"\s+", raw_name) if w
+    )
     first_name = formatted_name.split(" ")[0] if formatted_name else ""
     domain = clean_email.split("@", 1)[1] if "@" in clean_email else ""
-
-    return {
-        "email": clean_email,
-        "name": formatted_name,
-        "firstName": first_name,
-        "domain": domain,
-    }
+    return {"email": clean_email, "name": formatted_name, "firstName": first_name, "domain": domain}
 
 
-def parse_spintax(text):
+def spin_text(text):
     if not text:
         return ""
     spun = str(text)
-    pattern = re.compile(r"\{([^{}]+)\}", re.DOTALL)
-    iterations = 0
-
-    while pattern.search(spun) and iterations < 50:
-        def replacer(match):
-            choices_str = match.group(1)
-            if "|" not in choices_str:
-                return choices_str
-            options = choices_str.split("|")
-            return random.choice(options)
-
-        spun = pattern.sub(replacer, spun, count=1)
-        iterations += 1
-
+    pat = re.compile(r"\{([^{}]+)\}", re.DOTALL)
+    steps = 0
+    while pat.search(spun) and steps < 50:
+        def pick_one(match):
+            opts = match.group(1).split("|")
+            return random.choice(opts) if len(opts) > 1 else match.group(1)
+        spun = pat.sub(pick_one, spun, count=1)
+        steps += 1
     return re.sub(r"[{}]", "", spun)
 
 
-def personalize_content(template, recipient):
+def apply_tags(template, rec):
     if not template:
         return ""
-    content = parse_spintax(template)
-    fallback = recipient.get("firstName") or recipient.get("name") or "there"
-
-    content = re.sub(
-        r"\{Name\}", recipient.get("name") or fallback, content, flags=re.IGNORECASE
-    )
-    content = re.sub(
-        r"\{FirstName\}", recipient.get("firstName") or fallback, content, flags=re.IGNORECASE
-    )
-    content = re.sub(
-        r"\{First_Name\}", recipient.get("firstName") or fallback, content, flags=re.IGNORECASE
-    )
-    content = re.sub(
-        r"\{Email\}", recipient.get("email") or "", content, flags=re.IGNORECASE
-    )
-    content = re.sub(
-        r"\{Domain\}", recipient.get("domain") or "", content, flags=re.IGNORECASE
-    )
-
-    return content
+    out = spin_text(template)
+    fb = rec.get("firstName") or rec.get("name") or "there"
+    out = re.sub(r"\{Name\}", rec.get("name") or fb, out, flags=re.IGNORECASE)
+    out = re.sub(r"\{FirstName\}", rec.get("firstName") or fb, out, flags=re.IGNORECASE)
+    out = re.sub(r"\{First_Name\}", rec.get("firstName") or fb, out, flags=re.IGNORECASE)
+    out = re.sub(r"\{Email\}", rec.get("email") or "", out, flags=re.IGNORECASE)
+    out = re.sub(r"\{Domain\}", rec.get("domain") or "", out, flags=re.IGNORECASE)
+    return out
 
 
-def html_to_plain_text(html_str):
-    text = re.sub(r"<style[\s\S]*?</style>", "", html_str or "", flags=re.IGNORECASE)
-    text = re.sub(r"<script[\s\S]*?</script>", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
-    text = re.sub(r"</(p|div|h[1-6]|li|tr)>", "\n", text, flags=re.IGNORECASE)
-    text = re.sub(r"<[^>]+>", "", text)
-    text = (
-        text.replace(" ", " ")
+def to_text(html_str):
+    t = re.sub(r"<style[\s\S]*?</style>", "", html_str or "", flags=re.IGNORECASE)
+    t = re.sub(r"<script[\s\S]*?</script>", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"<br\s*/?>", "\n", t, flags=re.IGNORECASE)
+    t = re.sub(r"</(p|div|h[1-6]|li|tr)>", "\n", t, flags=re.IGNORECASE)
+    t = re.sub(r"<[^>]+>", "", t)
+    return (
+        t.replace(" ", " ")
         .replace("&", "&")
         .replace("<", "<")
         .replace(">", ">")
         .replace(""", '"')
         .replace("'", "'")
     )
-    return text
 
 
-def parse_data_url_image(data_url):
+def decode_image(data_url):
     if not isinstance(data_url, str) or not data_url:
         return None
-
-    match = re.match(
+    m = re.match(
         r"^data:(image/(png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$",
         data_url.strip(),
         flags=re.IGNORECASE,
     )
-    if not match:
+    if not m:
         return None
-
-    mime_type = match.group(1).lower()
-    raw_ext = match.group(2).lower()
-    ext = "jpg" if raw_ext == "jpeg" else raw_ext
-    b64_data = match.group(3)
-
+    ext = "jpg" if m.group(2).lower() == "jpeg" else m.group(2).lower()
     try:
-        raw_bytes = base64.b64decode(b64_data, validate=False)
+        raw = base64.b64decode(m.group(3), validate=False)
     except Exception:
         return None
-
-    if not raw_bytes or len(raw_bytes) > 6 * 1024 * 1024:
+    if not raw or len(raw) > 6 * 1024 * 1024:
         return None
-
-    return {
-        "mime_type": mime_type,
-        "subtype": ext,
-        "bytes": raw_bytes,
-    }
+    return {"subtype": ext, "bytes": raw}
 
 
-def build_mime_message(
-    clean_email,
-    clean_sender_name,
-    recipient,
-    personalized_subject,
-    personalized_body,
-    pasted_image,
-):
-    safe_subject = re.sub(r"[\r\n]+", " ", personalized_subject or "Hello")
-    from_header = (
-        email.utils.formataddr((clean_sender_name, clean_email))
-        if clean_sender_name
-        else clean_email
-    )
-    safe_rec_name = re.sub(r'["\r\n]', "", recipient.get("name") or "").strip()
-    to_header = (
-        email.utils.formataddr((safe_rec_name, recipient["email"]))
-        if safe_rec_name
-        else recipient["email"]
-    )
+def make_message(sender_email, sender_name, rec, subj, body, img_url):
+    safe_subj = re.sub(r"[\r\n]+", " ", subj or "Hello")
+    from_hdr = email.utils.formataddr((sender_name, sender_email)) if sender_name else sender_email
+    rec_name = re.sub(r'["\r\n]', "", rec.get("name") or "").strip()
+    to_hdr = email.utils.formataddr((rec_name, rec["email"])) if rec_name else rec["email"]
 
-    parsed_img = parse_data_url_image(pasted_image)
-    is_html = bool(
-        re.search(r"<[a-z][\s\S]*>", personalized_body or "", flags=re.IGNORECASE)
-    )
+    img = decode_image(img_url)
+    is_html = bool(re.search(r"<[a-z][\s\S]*>", body or "", flags=re.IGNORECASE))
 
-    if parsed_img:
-        root_msg = MIMEMultipart("related")
-        alt_msg = MIMEMultipart("alternative")
-        root_msg.attach(alt_msg)
-
-        cid = f"pasted-img-{int(time.time() * 1000)}-{uuid.uuid4().hex[:8]}"
-        body_html = (
-            personalized_body
-            if is_html
-            else (personalized_body or "").replace("\n", "<br>")
-        )
-        sep = "<br><br>" if body_html else ""
-        combined_html = (
-            f'{body_html}{sep}<img src="cid:{cid}" alt="Attached image" '
-            f'style="max-width:600px;height:auto;border-radius:6px;" />'
-        )
-        plain_text = (
-            html_to_plain_text(personalized_body)
-            if is_html
-            else (personalized_body or "Image attached.")
-        )
-
-        alt_msg.attach(MIMEText(plain_text, "plain", "utf-8"))
-        alt_msg.attach(MIMEText(combined_html, "html", "utf-8"))
-
+    if img:
+        root = MIMEMultipart("related")
+        alt = MIMEMultipart("alternative")
+        root.attach(alt)
+        cid = f"img-{int(time.time() * 1000)}-{uuid.uuid4().hex[:8]}"
+        b_html = body if is_html else (body or "").replace("\n", "<br>")
+        sep = "<br><br>" if b_html else ""
+        full_html = f'{b_html}{sep}<img src="cid:{cid}" alt="Image" style="max-width:600px;height:auto;" />'
+        p_txt = to_text(body) if is_html else (body or "Image attached.")
+        alt.attach(MIMEText(p_txt, "plain", "utf-8"))
+        alt.attach(MIMEText(full_html, "html", "utf-8"))
         try:
-            img_part = MIMEImage(parsed_img["bytes"], _subtype=parsed_img["subtype"])
+            part = MIMEImage(img["bytes"], _subtype=img["subtype"])
         except Exception:
-            img_part = MIMEBase("image", parsed_img["subtype"])
-            img_part.set_payload(parsed_img["bytes"])
-            encoders.encode_base64(img_part)
-
-        img_part.add_header("Content-ID", f"<{cid}>")
-        img_part.add_header(
-            "Content-Disposition", "inline", filename=f"image.{parsed_img['subtype']}"
-        )
-        root_msg.attach(img_part)
-
+            part = MIMEBase("image", img["subtype"])
+            part.set_payload(img["bytes"])
+            encoders.encode_base64(part)
+        part.add_header("Content-ID", f"<{cid}>")
+        part.add_header("Content-Disposition", "inline", filename=f"image.{img['subtype']}")
+        root.attach(part)
     elif is_html:
-        root_msg = MIMEMultipart("alternative")
-        root_msg.attach(MIMEText(html_to_plain_text(personalized_body), "plain", "utf-8"))
-        root_msg.attach(MIMEText(personalized_body, "html", "utf-8"))
+        root = MIMEMultipart("alternative")
+        root.attach(MIMEText(to_text(body), "plain", "utf-8"))
+        root.attach(MIMEText(body, "html", "utf-8"))
     else:
-        root_msg = MIMEMultipart("alternative")
-        formatted_html = (
-            f'<div dir="ltr">{(personalized_body or "").replace(chr(10), "<br>")}</div>'
-        )
-        root_msg.attach(MIMEText(personalized_body or "", "plain", "utf-8"))
-        root_msg.attach(MIMEText(formatted_html, "html", "utf-8"))
+        root = MIMEMultipart("alternative")
+        root.attach(MIMEText(body or "", "plain", "utf-8"))
+        root.attach(MIMEText(f'<div dir="ltr">{(body or "").replace(chr(10), "<br>")}</div>', "html", "utf-8"))
 
-    root_msg["Subject"] = safe_subject
-    root_msg["From"] = from_header
-    root_msg["To"] = to_header
-    root_msg["Reply-To"] = clean_email
-    root_msg["Date"] = email.utils.formatdate(localtime=True)
-    return root_msg
+    root["Subject"] = safe_subj
+    root["From"] = from_hdr
+    root["To"] = to_hdr
+    root["Reply-To"] = sender_email
+    root["Date"] = email.utils.formatdate(localtime=True)
+    return root
 
 
-def open_smtp_connection(clean_email, clean_pass):
-    server = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
-    server.ehlo()
-    server.starttls()
-    server.ehlo()
-    server.login(clean_email, clean_pass)
-    return server
+def connect_smtp(user, pwd):
+    s = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
+    s.ehlo()
+    s.starttls()
+    s.ehlo()
+    s.login(user, pwd)
+    return s
 
 
 @app.get("/")
-def home_page():
+def index():
     return render_template("index.html")
 
 
 @app.get("/login")
-def login_page():
+def login():
     return render_template("login.html")
 
 
 @app.post("/api/auth")
-def api_auth():
+def auth():
     data = request.get_json(silent=True) or {}
-    password = data.get("password")
-    if password == SITE_PASSWORD:
+    if data.get("password") == SITE_PASSWORD:
         return jsonify({"success": True, "message": "Authorized"})
     return jsonify({"success": False, "message": "Unauthorized Password"}), 401
 
 
 @app.post("/api/verify")
-def api_verify():
+def verify():
     data = request.get_json(silent=True) or {}
-    email_val = (data.get("email") or "").strip()
-    app_pass_val = (data.get("appPassword") or "").strip()
-    cf_token = data.get("cfToken")
-    client_ip = request.headers.get("x-forwarded-for") or request.remote_addr
-
-    if not email_val or not app_pass_val:
+    user = (data.get("email") or "").strip().lower()
+    pwd = re.sub(r"\s+", "", (data.get("appPassword") or "").strip())
+    cf = data.get("cfToken")
+    ip = request.headers.get("x-forwarded-for") or request.remote_addr
+    if not user or not pwd:
         return jsonify({"success": False, "message": "Credentials required"}), 400
-
-    if cf_token and not verify_turnstile_token(cf_token, client_ip):
+    if cf and not verify_turnstile(cf, ip):
         return jsonify({"success": False, "message": "Security Verification Failed"}), 403
-
-    clean_email = email_val.lower()
-    clean_pass = re.sub(r"\s+", "", app_pass_val)
-
     try:
-        conn = open_smtp_connection(clean_email, clean_pass)
-        conn.quit()
+        c = connect_smtp(user, pwd)
+        c.quit()
         return jsonify({"success": True, "message": "SMTP verified successfully"})
-    except Exception as exc:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "message": str(exc) or "SMTP Auth Failed. Check 16-char App Password.",
-                }
-            ),
-            401,
-        )
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e) or "SMTP Auth Failed"}), 401
 
 
 @app.post("/api/stop")
-def api_stop():
+def stop():
     STOP_STATE["stop_requested"] = True
     return jsonify({"success": True, "message": "Sending process stopped"})
 
 
 @app.post("/api/send-stream")
-def api_send_stream():
+def send_stream():
     data = request.get_json(silent=True) or {}
-    email_val = (data.get("email") or "").strip()
-    app_pass_val = (data.get("appPassword") or "").strip()
-    sender_name_val = (data.get("senderName") or "").strip()
-    subject_val = data.get("subject") or ""
-    message_body_val = data.get("messageBody") or ""
-    pasted_image_val = data.get("pastedImage")
-    recipients_raw = data.get("recipients")
-    cf_token = data.get("cfToken")
-    client_ip = request.headers.get("x-forwarded-for") or request.remote_addr
+    user = (data.get("email") or "").strip().lower()
+    pwd = re.sub(r"\s+", "", (data.get("appPassword") or "").strip())
+    s_name = re.sub(r'["\r\n]', "", (data.get("senderName") or "").strip())
+    subj = data.get("subject") or ""
+    body = data.get("messageBody") or ""
+    img_url = data.get("pastedImage")
+    rec_list = data.get("recipients")
+    cf = data.get("cfToken")
+    ip = request.headers.get("x-forwarded-for") or request.remote_addr
 
-    if not email_val or not app_pass_val or not isinstance(recipients_raw, list) or not recipients_raw:
+    if not user or not pwd or not isinstance(rec_list, list) or not rec_list:
         return Response(
             f'data: {json.dumps({"success": False, "error": "Invalid Request Data"})}\n\n',
             mimetype="text/event-stream",
         )
-
-    if cf_token and not verify_turnstile_token(cf_token, client_ip):
+    if cf and not verify_turnstile(cf, ip):
         return Response(
             f'data: {json.dumps({"success": False, "error": "Turnstile Verification Failed"})}\n\n',
             mimetype="text/event-stream",
         )
 
-    clean_email = email_val.lower()
-    clean_pass = re.sub(r"\s+", "", app_pass_val)
-    clean_sender_name = re.sub(r'["\r\n]', "", sender_name_val).strip()
     STOP_STATE["stop_requested"] = False
-
-    seen_emails = set()
-    unique_recipients = []
-    for raw in recipients_raw:
-        parsed = parse_recipient_data(raw)
-        if parsed["email"] and is_valid_email(parsed["email"]) and parsed["email"] not in seen_emails:
-            seen_emails.add(parsed["email"])
-            unique_recipients.append(parsed)
+    seen = set()
+    recipients = []
+    for item in rec_list:
+        p = parse_recipient(item)
+        if p["email"] and is_valid_email(p["email"]) and p["email"] not in seen:
+            seen.add(p["email"])
+            recipients.append(p)
 
     @stream_with_context
-    def generate():
-        batch_size = 5
+    def stream():
         conn = None
         try:
-            conn = open_smtp_connection(clean_email, clean_pass)
+            conn = connect_smtp(user, pwd)
         except Exception:
             conn = None
-
         try:
-            for i in range(0, len(unique_recipients), batch_size):
+            for i in range(0, len(recipients), 5):
                 if STOP_STATE["stop_requested"]:
                     yield f'data: {json.dumps({"success": False, "error": "Stopped by User"})}\n\n'
                     break
-
-                batch = unique_recipients[i : i + batch_size]
-
-                for idx, recipient in enumerate(batch):
+                for idx, rec in enumerate(recipients[i : i + 5]):
                     if STOP_STATE["stop_requested"]:
                         break
-
                     if idx > 0:
                         time.sleep(random.uniform(0.15, 0.25))
-
-                    personalized_subject = personalize_content(subject_val, recipient)
-                    personalized_body = personalize_content(message_body_val, recipient)
-
-                    msg = build_mime_message(
-                        clean_email=clean_email,
-                        clean_sender_name=clean_sender_name,
-                        recipient=recipient,
-                        personalized_subject=personalized_subject,
-                        personalized_body=personalized_body,
-                        pasted_image=pasted_image_val,
+                    msg = make_message(
+                        user, s_name, rec, apply_tags(subj, rec), apply_tags(body, rec), img_url
                     )
-
-                    sent_ok = False
-                    err_msg = ""
-
+                    ok = False
+                    err_txt = ""
                     for attempt in range(2):
                         try:
                             if conn is None:
-                                conn = open_smtp_connection(clean_email, clean_pass)
-                            conn.sendmail(clean_email, [recipient["email"]], msg.as_string())
-                            sent_ok = True
+                                conn = connect_smtp(user, pwd)
+                            conn.sendmail(user, [rec["email"]], msg.as_string())
+                            ok = True
                             break
-                        except Exception as exc:
-                            err_msg = str(exc)
+                        except Exception as e:
+                            err_txt = str(e)
                             try:
                                 if conn is not None:
                                     conn.quit()
@@ -451,23 +323,8 @@ def api_send_stream():
                             conn = None
                             if attempt == 0:
                                 time.sleep(0.2)
-
-                    if sent_ok:
-                        payload = {
-                            "success": True,
-                            "recipient": recipient["email"],
-                            "name": recipient["name"],
-                        }
-                    else:
-                        payload = {
-                            "success": False,
-                            "recipient": recipient["email"],
-                            "error": err_msg or "Failed to send",
-                        }
-
-                    yield f"data: {json.dumps(payload)}\n\n"
-
-                if i + batch_size < len(unique_recipients) and not STOP_STATE["stop_requested"]:
+                    yield f'data: {json.dumps({"success": ok, "recipient": rec["email"], "name": rec["name"], "error": err_txt if not ok else ""})}\n\n'
+                if i + 5 < len(recipients) and not STOP_STATE["stop_requested"]:
                     time.sleep(random.uniform(0.8, 1.2))
         finally:
             try:
@@ -478,7 +335,7 @@ def api_send_stream():
             yield "data: [DONE]\n\n"
 
     return Response(
-        generate(),
+        stream(),
         mimetype="text/event-stream",
         headers={
             "Cache-Control": "no-cache, no-transform",
@@ -489,5 +346,5 @@ def api_send_stream():
 
 
 @app.errorhandler(404)
-def fallback_404(_err):
+def on_404(_err):
     return render_template("index.html")
