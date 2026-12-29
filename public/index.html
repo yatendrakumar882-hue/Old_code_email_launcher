@@ -126,14 +126,6 @@
     .row .field { margin-bottom: 0; }
     .field-last { margin-bottom: 0; }
     label { font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 5px; }
-    .label-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 5px;
-      gap: 8px;
-    }
-    .label-row label { margin-bottom: 0; }
     input[type="text"],
     input[type="email"],
     input[type="password"],
@@ -152,14 +144,6 @@
       border-color: #2563eb;
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
     }
-    input.input-warn {
-      border-color: #dc2626 !important;
-      color: #dc2626;
-      background: #fef2f2;
-    }
-    input.input-warn:focus {
-      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
-    }
     .pwd-box { position: relative; display: flex; align-items: center; }
     .eye-btn {
       position: absolute;
@@ -170,92 +154,11 @@
       cursor: pointer;
       padding: 4px;
     }
-
-    /* Inline red spam-word highlighter overlay */
-    .hl-wrap {
-      position: relative;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #ffffff;
-      overflow: hidden;
-    }
-    .hl-wrap:focus-within {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-    }
-    .hl-backdrop,
     #mail-body {
-      font-family: 'Outfit', sans-serif;
-      font-size: 14px;
-      line-height: 1.55;
-      letter-spacing: 0px;
-      word-spacing: 0px;
-      padding: 11px 12px;
-      white-space: pre-wrap;
-      word-wrap: break-word;
-      overflow-wrap: break-word;
-      tab-size: 4;
-      border: 0;
-      margin: 0;
-    }
-    .hl-backdrop {
-      position: absolute;
-      inset: 0;
-      overflow: hidden;
-      pointer-events: none;
-      color: #0f172a;
-      z-index: 1;
-    }
-    .hl-backdrop mark {
-      background: #fee2e2;
-      color: #dc2626;
-      border-bottom: 2px solid #dc2626;
-      border-radius: 2px;
-      font-weight: inherit;
-    }
-    #mail-body {
-      position: relative;
-      z-index: 2;
-      display: block;
-      width: 100%;
       min-height: 220px;
       resize: vertical;
-      background: transparent;
-      color: #0f172a;
-      caret-color: #0f172a;
-      outline: none;
-      box-shadow: none;
-      overflow-y: auto;
+      line-height: 1.55;
     }
-    .hl-wrap.hl-ready #mail-body {
-      color: transparent;
-      -webkit-text-fill-color: transparent;
-    }
-    .hl-wrap.hl-ready #mail-body::selection {
-      background: rgba(37, 99, 235, 0.22);
-      color: transparent;
-      -webkit-text-fill-color: transparent;
-    }
-    .hl-wrap.hl-ready #mail-body::placeholder {
-      color: #94a3b8;
-      -webkit-text-fill-color: #94a3b8;
-    }
-    #mail-body::placeholder { color: #94a3b8; }
-
-    .spam-note {
-      margin-top: 6px;
-      font-size: 12px;
-      color: #dc2626;
-      font-weight: 500;
-      line-height: 1.4;
-    }
-    .subj-note {
-      margin-top: 4px;
-      font-size: 11.5px;
-      color: #dc2626;
-      font-weight: 500;
-    }
-
     #rec-input {
       min-height: 155px;
       resize: vertical;
@@ -323,7 +226,7 @@
     .stat.bad strong { color: #ef4444; }
     .stat.rem strong { color: #f59e0b; }
     .bar-wrap { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
-    .bar { height: 100%; width: 0%; background: #10b981; transition: width 0.15s; }
+    .bar { height: 100%; width: 0%; background: #10b981; transition: width 0.12s; }
     .status-line { text-align: center; font-size: 13px; font-weight: 500; color: #334155; margin-bottom: 12px; }
     .log-box {
       margin-top: 12px;
@@ -400,7 +303,6 @@
       <div class="card">
         <div class="card-head">
           <h3><i class="fa-solid fa-pen-to-square"></i> Compose Message</h3>
-          <span id="spam-badge" class="badge badge-ok">Clean</span>
         </div>
 
         <div class="row">
@@ -425,7 +327,6 @@
           <div class="field">
             <label for="mail-subject">Email Subject</label>
             <input type="text" id="mail-subject" placeholder="Quick question for {FirstName}" required />
-            <div id="subj-note" class="subj-note hidden"></div>
           </div>
         </div>
 
@@ -433,15 +334,8 @@
         <input type="hidden" id="send-mode" value="text" />
 
         <div class="field field-last">
-          <div class="label-row">
-            <label for="mail-body">Message Body</label>
-            <span id="body-hint" class="hint" style="margin:0;">Spam words highlight in red</span>
-          </div>
-          <div class="hl-wrap">
-            <div id="hl-backdrop" class="hl-backdrop" aria-hidden="true"></div>
-            <textarea id="mail-body" placeholder="{Hi|Hello} {FirstName},&#10;&#10;Write your message here...&#10;Tags: {FirstName}, {Name}, {Email}, {Domain}, {Company}"></textarea>
-          </div>
-          <div id="spam-note" class="spam-note hidden"></div>
+          <label for="mail-body">Message Body</label>
+          <textarea id="mail-body" placeholder="{Hi|Hello} {FirstName},&#10;&#10;Write your message here...&#10;Tags: {FirstName}, {Name}, {Email}, {Domain}, {Company}"></textarea>
 
           <div id="img-preview-box" class="img-box hidden">
             <div class="img-head">
@@ -518,8 +412,8 @@
   <script>
     (function () {
       const TOKEN_KEY = "smc_auth_token";
-      const FAST_BATCH_SIZE = 10;
-      const FAST_DELAY_SEC = 0.15;
+      const FAST_BATCH_SIZE = 25;
+      const FAST_DELAY_SEC = 0.0;
 
       const gate = document.getElementById("gate");
       const appUi = document.getElementById("app-ui");
@@ -530,6 +424,39 @@
       const gateEye = document.getElementById("gate-eye");
       const logoutBtn = document.getElementById("logout-btn");
       const toastEl = document.getElementById("toast");
+
+      const appPass = document.getElementById("app-pass");
+      const appEye = document.getElementById("app-eye");
+      const senderNameEl = document.getElementById("sender-name");
+      const gmailUserEl = document.getElementById("gmail-user");
+      const mailSubject = document.getElementById("mail-subject");
+      const mailBody = document.getElementById("mail-body");
+
+      const imgBox = document.getElementById("img-preview-box");
+      const imgMeta = document.getElementById("img-meta");
+      const imgPrev = document.getElementById("img-preview");
+      const rmImgBtn = document.getElementById("rm-img-btn");
+
+      const recInput = document.getElementById("rec-input");
+      const recCount = document.getElementById("rec-count");
+      const recSkipped = document.getElementById("rec-skipped");
+      const recFile = document.getElementById("rec-file");
+      const clearRecBtn = document.getElementById("clear-rec-btn");
+
+      const sendBtn = document.getElementById("send-btn");
+      const stopBtn = document.getElementById("stop-btn");
+      const stTotal = document.getElementById("st-total");
+      const stSent = document.getElementById("st-sent");
+      const stFailed = document.getElementById("st-failed");
+      const stRem = document.getElementById("st-rem");
+      const progBar = document.getElementById("prog-bar");
+      const statusTxt = document.getElementById("status-txt");
+      const runBadge = document.getElementById("run-badge");
+      const logBox = document.getElementById("log-box");
+      const retryBar = document.getElementById("retry-bar");
+      const retryFailedBtn = document.getElementById("retry-failed-btn");
+      const failedCountBtn = document.getElementById("failed-count-btn");
+      const copyFailedBtn = document.getElementById("copy-failed-btn");
 
       let recipients = [];
       let failedList = [];
@@ -553,12 +480,13 @@
         if (t) h["Authorization"] = "Bearer " + t;
         return h;
       }
+
       function openConsole() {
         gate.classList.add("hidden");
         appUi.classList.remove("hidden");
         refreshRecipients();
-        updateHighlights();
       }
+
       function openGate(msg) {
         appUi.classList.add("hidden");
         gate.classList.remove("hidden");
@@ -569,6 +497,12 @@
         const isP = gatePwd.type === "password";
         gatePwd.type = isP ? "text" : "password";
         gateEye.innerHTML = isP ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+      });
+
+      appEye.addEventListener("click", () => {
+        const isP = appPass.type === "password";
+        appPass.type = isP ? "text" : "password";
+        appEye.innerHTML = isP ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
       });
 
       gateForm.addEventListener("submit", async (e) => {
@@ -614,186 +548,7 @@
         openGate();
       });
 
-      const appPass = document.getElementById("app-pass");
-      const appEye = document.getElementById("app-eye");
-      appEye.addEventListener("click", () => {
-        const isP = appPass.type === "password";
-        appPass.type = isP ? "text" : "password";
-        appEye.innerHTML = isP ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
-      });
-
-      const senderNameEl = document.getElementById("sender-name");
-      const gmailUserEl = document.getElementById("gmail-user");
-      const mailSubject = document.getElementById("mail-subject");
-      const subjNote = document.getElementById("subj-note");
-      const mailBody = document.getElementById("mail-body");
-      const hlBackdrop = document.getElementById("hl-backdrop");
-      const hlWrap = mailBody.parentElement;
-      const spamBadge = document.getElementById("spam-badge");
-      const spamNote = document.getElementById("spam-note");
-
-      // Spam phrases & words sorted longest-first so full phrases highlight cleanly in red
-      const SPAM_PATTERNS = [
-        "not showing on the first page",
-        "not showing on the 1st page",
-        "showing on the first page",
-        "showing on the 1st page",
-        "website has a nice design",
-        "site has a nice design",
-        "send you the reports",
-        "send you the report",
-        "top of google",
-        "google ranking",
-        "work from home",
-        "generate leads",
-        "unsubscribe here",
-        "limited time",
-        "wire transfer",
-        "double your",
-        "congratulations",
-        "cash bonus",
-        "dear friend",
-        "click here",
-        "earn money",
-        "make money",
-        "free audit",
-        "seo audit",
-        "first page",
-        "guaranteed",
-        "risk-free",
-        "1st page",
-        "act now",
-        "buy now",
-        "no risk",
-        "rank #1",
-        "ranking",
-        "backlinks",
-        "reports",
-        "winner",
-        "urgent",
-        "prize",
-        "100%",
-        "audit",
-        "offer",
-        "bonus",
-        "free",
-        "seo",
-        "buy",
-        "win"
-      ];
-
-      function escapeRegex(s) {
-        return s.replace(/[.*+?^{}()|[\]\\$]/g, "\\$&");
-      }
-
-      const SPAM_REGEX = new RegExp(
-        "(?<![a-zA-Z0-9])(" + SPAM_PATTERNS.map(escapeRegex).join("|") + ")(?![a-zA-Z0-9])",
-        "gi"
-      );
-
-      function escapeHtml(str) {
-        return String(str || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;")
-          .replace(/'/g, "&#39;");
-      }
-
-      function findSpamMatches(text) {
-        const found = [];
-        const seen = new Set();
-        const re = new RegExp(SPAM_REGEX.source, "gi");
-        let m;
-        while ((m = re.exec(text || "")) !== null) {
-          const key = m[1].toLowerCase();
-          if (!seen.has(key)) {
-            seen.add(key);
-            found.push(m[1]);
-          }
-        }
-        return found;
-      }
-
-      function highlightBodyText(raw) {
-        const text = String(raw || "");
-        if (!text) return "";
-        const re = new RegExp(SPAM_REGEX.source, "gi");
-        let out = "";
-        let last = 0;
-        let m;
-        while ((m = re.exec(text)) !== null) {
-          out += escapeHtml(text.slice(last, m.index));
-          out += "<mark>" + escapeHtml(m[0]) + "</mark>";
-          last = m.index + m[0].length;
-        }
-        out += escapeHtml(text.slice(last));
-        if (text.endsWith("\n")) out += " ";
-        return out;
-      }
-
-      function syncScroll() {
-        hlBackdrop.style.width = mailBody.clientWidth + "px";
-        hlBackdrop.scrollTop = mailBody.scrollTop;
-        hlBackdrop.scrollLeft = mailBody.scrollLeft;
-      }
-
-      function updateHighlights() {
-        const body = mailBody.value;
-        const subj = mailSubject.value.trim();
-
-        hlBackdrop.innerHTML = highlightBodyText(body);
-        if (hlWrap) hlWrap.classList.add("hl-ready");
-        syncScroll();
-
-        const bodyHits = findSpamMatches(body);
-        const subjHits = findSpamMatches(subj);
-        const allHits = Array.from(new Set([...subjHits, ...bodyHits].map((w) => w.toLowerCase())));
-
-        if (subjHits.length > 0 || (subj && subj.split(/\s+/).length < 2)) {
-          mailSubject.classList.add("input-warn");
-          const reasons = [];
-          if (subjHits.length > 0) reasons.push("Spam word: " + subjHits.join(", "));
-          if (subj && subj.split(/\s+/).length < 2) reasons.push("Use 2–6 words instead of 1 word");
-          subjNote.textContent = reasons.join(" • ");
-          subjNote.classList.remove("hidden");
-        } else {
-          mailSubject.classList.remove("input-warn");
-          subjNote.classList.add("hidden");
-        }
-
-        if (bodyHits.length > 0) {
-          spamNote.textContent = "Red words to change: " + bodyHits.join(", ");
-          spamNote.classList.remove("hidden");
-        } else {
-          spamNote.classList.add("hidden");
-        }
-
-        if (allHits.length > 0) {
-          spamBadge.textContent = allHits.length + " spam word" + (allHits.length > 1 ? "s" : "");
-          spamBadge.className = "badge badge-bad";
-        } else {
-          spamBadge.textContent = "Clean";
-          spamBadge.className = "badge badge-ok";
-        }
-      }
-
-      mailBody.addEventListener("input", updateHighlights);
-      mailBody.addEventListener("change", updateHighlights);
-      mailBody.addEventListener("keyup", updateHighlights);
-      mailBody.addEventListener("scroll", syncScroll);
-      mailSubject.addEventListener("input", updateHighlights);
-      window.addEventListener("resize", syncScroll);
-      if (typeof ResizeObserver !== "undefined") {
-        new ResizeObserver(syncScroll).observe(mailBody);
-      }
-
       // Image paste compression
-      const imgBox = document.getElementById("img-preview-box");
-      const imgMeta = document.getElementById("img-meta");
-      const imgPrev = document.getElementById("img-preview");
-      const rmImgBtn = document.getElementById("rm-img-btn");
-
       function setImg(val, label) {
         pastedImg = val || "";
         if (pastedImg) {
@@ -841,11 +596,9 @@
 
       mailBody.addEventListener("paste", async (e) => {
         const items = e.clipboardData ? e.clipboardData.items : null;
-        if (!items) { setTimeout(updateHighlights, 0); return; }
-        let handledImage = false;
+        if (!items) return;
         for (let i = 0; i < items.length; i++) {
           if (items[i].type && items[i].type.indexOf("image/") === 0) {
-            handledImage = true;
             e.preventDefault();
             const f = items[i].getAsFile();
             if (!f) return;
@@ -859,15 +612,9 @@
             break;
           }
         }
-        if (!handledImage) setTimeout(updateHighlights, 0);
       });
 
       // Recipients parser
-      const recInput = document.getElementById("rec-input");
-      const recCount = document.getElementById("rec-count");
-      const recSkipped = document.getElementById("rec-skipped");
-      const recFile = document.getElementById("rec-file");
-      const clearRecBtn = document.getElementById("clear-rec-btn");
       const emailRe = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
 
       function parseNameEmailLine(line) {
@@ -932,22 +679,6 @@
         rd.readAsText(f);
         e.target.value = "";
       });
-
-      // Fast streaming sender (always hidden Pure Plain Text mode)
-      const sendBtn = document.getElementById("send-btn");
-      const stopBtn = document.getElementById("stop-btn");
-      const stTotal = document.getElementById("st-total");
-      const stSent = document.getElementById("st-sent");
-      const stFailed = document.getElementById("st-failed");
-      const stRem = document.getElementById("st-rem");
-      const progBar = document.getElementById("prog-bar");
-      const statusTxt = document.getElementById("status-txt");
-      const runBadge = document.getElementById("run-badge");
-      const logBox = document.getElementById("log-box");
-      const retryBar = document.getElementById("retry-bar");
-      const retryFailedBtn = document.getElementById("retry-failed-btn");
-      const failedCountBtn = document.getElementById("failed-count-btn");
-      const copyFailedBtn = document.getElementById("copy-failed-btn");
 
       function addLog(email, status, errMsg) {
         logBox.classList.remove("hidden");
@@ -1174,12 +905,8 @@
         }
       });
 
-      // Run initial auth check ONLY after all DOM refs, helpers, and listeners are initialized
       if (getToken()) openConsole();
-      else {
-        openGate();
-        updateHighlights();
-      }
+      else openGate();
     })();
   </script>
 </body>
