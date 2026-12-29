@@ -4,8 +4,6 @@ import hmac
 import json
 import os
 import time
-import urllib.parse
-import urllib.request
 from flask import Flask, jsonify, make_response, request
 
 app = Flask(__name__)
@@ -85,34 +83,6 @@ def verify_session_token(req):
     return False
 
 
-def verify_turnstile(token, remote_ip=""):
-    site_key = (os.environ.get("TURNSTILE_SITE_KEY") or "").strip()
-    secret_key = (os.environ.get("TURNSTILE_SECRET_KEY") or "").strip()
-    if not (site_key and secret_key):
-        return True, ""
-    if not token:
-        return False, "Please complete the security check."
-    try:
-        form_data = urllib.parse.urlencode({
-            "secret": secret_key,
-            "response": token,
-            "remoteip": remote_ip or "",
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-            data=form_data,
-            method="POST",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            result = json.loads(resp.read().decode("utf-8"))
-        if result.get("success"):
-            return True, ""
-        return False, "Security check failed. Please retry."
-    except Exception:
-        return False, "Could not verify security check."
-
-
 @app.route("/", methods=["GET", "POST", "OPTIONS"])
 @app.route("/api/auth", methods=["GET", "POST", "OPTIONS"])
 def auth_handler():
@@ -134,12 +104,6 @@ def auth_handler():
         resp = make_response(jsonify({"success": True}), 200)
         resp.set_cookie(COOKIE_NAME, "", max_age=0, httponly=True, samesite="Lax", secure=request.is_secure)
         return resp
-
-    turnstile_token = str(data.get("turnstileToken") or "").strip()
-    remote_ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
-    ts_ok, ts_err = verify_turnstile(turnstile_token, remote_ip)
-    if not ts_ok:
-        return jsonify({"success": False, "message": ts_err}), 403
 
     entered = str(data.get("password") or "").strip()
     if entered and hmac.compare_digest(entered.encode("utf-8"), expected.encode("utf-8")):
