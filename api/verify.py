@@ -24,7 +24,7 @@ except Exception:
 
 app = Flask(__name__)
 
-MAX_BATCH_SIZE = 10
+MAX_BATCH_SIZE = 25
 MAX_IMAGE_BYTES = int(2.5 * 1024 * 1024)
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 HEADER_INJ_RE = re.compile(r"[\r\n\x00]+")
@@ -311,16 +311,16 @@ def is_rate_limit_error(exc):
 def connect_smtp(user, pwd):
     context = ssl.create_default_context()
     try:
-        server = smtplib.SMTP("smtp.gmail.com", 587, timeout=18)
-        server.ehlo()
-        server.starttls(context=context)
+        server = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=18, context=context)
         server.ehlo()
         server.login(user, pwd)
         return server
     except smtplib.SMTPAuthenticationError:
         raise
     except Exception:
-        server = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=18, context=context)
+        server = smtplib.SMTP("smtp.gmail.com", 587, timeout=18)
+        server.ehlo()
+        server.starttls(context=context)
         server.ehlo()
         server.login(user, pwd)
         return server
