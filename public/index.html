@@ -24,7 +24,7 @@
     }
     .gate-box {
       width: 100%;
-      max-width: 400px;
+      max-width: 390px;
       background: #ffffff;
       border-radius: 16px;
       padding: 28px;
@@ -46,7 +46,6 @@
     }
     .gate-box h2 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
     .gate-box p { font-size: 14px; color: #64748b; margin-bottom: 18px; }
-    .ts-wrap { display: flex; justify-content: center; margin: 12px 0; min-height: 65px; }
     .err-box {
       background: #fef2f2;
       color: #b91c1c;
@@ -61,8 +60,8 @@
       position: fixed;
       right: 18px;
       bottom: 18px;
-      max-width: 380px;
-      padding: 12px 16px;
+      max-width: 360px;
+      padding: 11px 15px;
       border-radius: 10px;
       font-size: 13px;
       font-weight: 500;
@@ -75,12 +74,11 @@
     .toast.err { background: #dc2626; }
     .toast.warn { background: #d97706; }
 
-    .container { max-width: 1180px; margin: 0 auto; padding: 18px 20px 40px; }
+    .container { max-width: 1140px; margin: 0 auto; padding: 20px 20px 36px; }
     .top-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
       gap: 10px;
       margin-bottom: 16px;
     }
@@ -92,14 +90,13 @@
       align-items: center;
       gap: 9px;
     }
-    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .grid {
       display: grid;
       grid-template-columns: 1.32fr 1fr;
       gap: 18px;
       align-items: start;
     }
-    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
     .col { display: flex; flex-direction: column; gap: 18px; }
     .card {
       background: #ffffff;
@@ -114,7 +111,6 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 14px;
-      flex-wrap: wrap;
     }
     .card h3 {
       font-size: 16px;
@@ -125,36 +121,45 @@
       gap: 8px;
     }
     .row { display: flex; gap: 12px; margin-bottom: 12px; }
-    .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
-    @media (max-width: 640px) {
-      .row { flex-direction: column; gap: 10px; }
-      .row-3 { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 640px) { .row { flex-direction: column; gap: 10px; } }
     .field { flex: 1; display: flex; flex-direction: column; margin-bottom: 12px; }
-    .row .field, .row-3 .field { margin-bottom: 0; }
-    label { font-size: 12.5px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .row .field { margin-bottom: 0; }
+    .field-last { margin-bottom: 0; }
+    label { font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      gap: 8px;
+    }
+    .label-row label { margin-bottom: 0; }
     input[type="text"],
     input[type="email"],
     input[type="password"],
-    input[type="number"],
-    select,
     textarea {
       width: 100%;
-      padding: 9px 11px;
+      padding: 10px 12px;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       font-family: inherit;
-      font-size: 13.5px;
+      font-size: 14px;
       color: #0f172a;
       background: #ffffff;
     }
-    input:focus, select:focus, textarea:focus {
+    input:focus, textarea:focus {
       outline: none;
       border-color: #2563eb;
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
     }
-    textarea { min-height: 175px; resize: vertical; line-height: 1.5; }
-    #rec-input { min-height: 120px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12.5px; }
+    input.input-warn {
+      border-color: #dc2626 !important;
+      color: #dc2626;
+      background: #fef2f2;
+    }
+    input.input-warn:focus {
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+    }
     .pwd-box { position: relative; display: flex; align-items: center; }
     .eye-btn {
       position: absolute;
@@ -165,16 +170,89 @@
       cursor: pointer;
       padding: 4px;
     }
-    .check-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12.5px;
-      color: #334155;
-      margin-bottom: 12px;
-      cursor: pointer;
+
+    /* Inline red spam-word highlighter overlay */
+    .hl-wrap {
+      position: relative;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+      overflow: hidden;
     }
-    .check-row input { width: 15px; height: 15px; cursor: pointer; accent-color: #2563eb; }
+    .hl-wrap:focus-within {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .hl-backdrop,
+    #mail-body {
+      font-family: 'Outfit', sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      letter-spacing: 0px;
+      word-spacing: 0px;
+      padding: 11px 12px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      tab-size: 4;
+      border: 0;
+      margin: 0;
+    }
+    .hl-backdrop {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      color: #0f172a;
+      z-index: 1;
+    }
+    .hl-backdrop mark {
+      background: #fee2e2;
+      color: #dc2626;
+      border-bottom: 2px solid #dc2626;
+      border-radius: 2px;
+      font-weight: inherit;
+    }
+    #mail-body {
+      position: relative;
+      z-index: 2;
+      display: block;
+      width: 100%;
+      min-height: 220px;
+      resize: vertical;
+      background: transparent;
+      color: transparent;
+      caret-color: #0f172a;
+      outline: none;
+      box-shadow: none;
+    }
+    #mail-body::selection {
+      background: rgba(37, 99, 235, 0.22);
+      color: transparent;
+    }
+    #mail-body::placeholder { color: #94a3b8; }
+
+    .spam-note {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #dc2626;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+    .subj-note {
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: #dc2626;
+      font-weight: 500;
+    }
+
+    #rec-input {
+      min-height: 155px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
     .btn {
       border: none;
       border-radius: 8px;
@@ -182,20 +260,18 @@
       font-weight: 600;
       cursor: pointer;
       padding: 10px 14px;
-      font-size: 13.5px;
+      font-size: 14px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 7px;
-      transition: opacity 0.15s;
     }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-blue { background: #2563eb; color: #ffffff; }
+    .btn-blue { background: #2563eb; color: #ffffff; width: 100%; }
     .btn-green { background: #10b981; color: #ffffff; }
     .btn-red { background: #dc2626; color: #ffffff; }
     .btn-amber { background: #f59e0b; color: #ffffff; }
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
-    .btn-full { width: 100%; }
     .btn-out {
       background: #ffffff;
       border: 1px solid #cbd5e1;
@@ -212,42 +288,17 @@
     .btn-out:hover { background: #f8fafc; }
     .btn-pair { display: flex; gap: 10px; }
     .btn-pair .btn { flex: 1; }
-    .hint { font-size: 12px; color: #64748b; margin-bottom: 8px; line-height: 1.4; }
+    .hint { font-size: 12px; color: #64748b; margin-bottom: 8px; }
     .badge {
       background: #eff6ff;
       color: #2563eb;
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 600;
-      padding: 3px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
     }
     .badge-ok { background: #ecfdf5; color: #059669; }
-    .badge-warn { background: #fffbeb; color: #b45309; }
-    .badge-bad { background: #fef2f2; color: #b91c1c; }
-
-    .deliver-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 12px;
-      margin-top: 8px;
-    }
-    .deliver-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; }
-    .deliver-tips { list-style: none; font-size: 12px; color: #475569; display: flex; flex-direction: column; gap: 4px; }
-    .deliver-tips li.warn { color: #b45309; }
-    .deliver-tips li.ok { color: #059669; }
-
-    .preview-box {
-      margin-top: 10px;
-      padding: 12px;
-      border-radius: 10px;
-      border: 1px solid #dbeafe;
-      background: #f8fbff;
-      font-size: 13px;
-    }
-    .preview-subj { font-weight: 700; margin-bottom: 6px; color: #0f172a; }
-    .preview-body { white-space: pre-wrap; color: #334155; line-height: 1.5; max-height: 160px; overflow-y: auto; }
-
+    .badge-bad { background: #fef2f2; color: #dc2626; }
     .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
     .stat {
       background: #f8fafc;
@@ -262,14 +313,13 @@
     .stat.bad strong { color: #ef4444; }
     .stat.rem strong { color: #f59e0b; }
     .bar-wrap { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
-    .bar { height: 100%; width: 0%; background: #10b981; transition: width 0.2s; }
+    .bar { height: 100%; width: 0%; background: #10b981; transition: width 0.15s; }
     .status-line { text-align: center; font-size: 13px; font-weight: 500; color: #334155; margin-bottom: 12px; }
-
     .log-box {
       margin-top: 12px;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
-      max-height: 185px;
+      max-height: 175px;
       overflow-y: auto;
       background: #f8fafc;
       font-size: 12px;
@@ -287,7 +337,6 @@
     .log-ok { color: #059669; font-weight: 600; }
     .log-bad { color: #dc2626; font-weight: 600; }
     .log-err { color: #64748b; font-size: 11px; display: block; margin-top: 2px; }
-
     .img-box {
       margin-top: 10px;
       padding: 10px;
@@ -304,7 +353,7 @@
       font-weight: 600;
       color: #334155;
     }
-    .img-box img { max-width: 100%; max-height: 150px; border-radius: 6px; display: block; }
+    .img-box img { max-width: 100%; max-height: 140px; border-radius: 6px; display: block; }
     .toolbar-inline { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
   </style>
 </head>
@@ -321,9 +370,8 @@
             <button type="button" id="gate-eye" class="eye-btn"><i class="fa-regular fa-eye"></i></button>
           </div>
         </div>
-        <div id="ts-container" class="ts-wrap hidden"></div>
         <div id="gate-err" class="err-box hidden">Incorrect password</div>
-        <button type="submit" id="gate-btn" class="btn btn-blue btn-full">
+        <button type="submit" id="gate-btn" class="btn btn-blue">
           <i class="fa-solid fa-arrow-right-to-bracket"></i> Enter
         </button>
       </form>
@@ -333,99 +381,64 @@
   <div id="app-ui" class="container hidden">
     <div class="top-bar">
       <h1><i class="fa-solid fa-shield-halved"></i> Secure Mail Console</h1>
-      <div class="top-actions">
-        <button type="button" id="verify-smtp-btn" class="btn-out">
-          <i class="fa-solid fa-plug-circle-check"></i> Verify Gmail
-        </button>
-        <button type="button" id="send-test-btn" class="btn-out">
-          <i class="fa-solid fa-flask"></i> Send Test to Me
-        </button>
-        <button type="button" id="logout-btn" class="btn-out">
-          <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout (2x Click)
-        </button>
-      </div>
+      <button type="button" id="logout-btn" class="btn-out">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout (Double Click)
+      </button>
     </div>
 
     <div class="grid">
-      <div class="col">
-        <div class="card">
-          <div class="card-head">
-            <h3><i class="fa-solid fa-pen-to-square"></i> Compose Message</h3>
-            <span id="score-badge" class="badge badge-ok">Inbox Score: 100/100</span>
-          </div>
+      <div class="card">
+        <div class="card-head">
+          <h3><i class="fa-solid fa-pen-to-square"></i> Compose Message</h3>
+          <span id="spam-badge" class="badge badge-ok">Clean</span>
+        </div>
 
-          <div class="row">
-            <div class="field">
-              <label for="sender-name">Sender Name</label>
-              <input type="text" id="sender-name" placeholder="E.g., Yatendra Kumar" required />
-            </div>
-            <div class="field">
-              <label for="gmail-user">Your Gmail</label>
-              <input type="email" id="gmail-user" placeholder="you@gmail.com" required />
-            </div>
-          </div>
-
-          <div class="row">
-            <div class="field">
-              <label for="app-pass">App Password (16 chars)</label>
-              <div class="pwd-box">
-                <input type="password" id="app-pass" placeholder="abcd efgh ijkl mnop" required />
-                <button type="button" id="app-eye" class="eye-btn"><i class="fa-regular fa-eye"></i></button>
-              </div>
-            </div>
-            <div class="field">
-              <label for="send-mode">Send Format</label>
-              <select id="send-mode">
-                <option value="text" selected>Pure Plain Text (Best Inbox)</option>
-                <option value="auto">Clean Gmail HTML</option>
-                <option value="html">Custom HTML</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="row">
-            <div class="field">
-              <label for="mail-subject">Email Subject</label>
-              <input type="text" id="mail-subject" placeholder="Quick question for {FirstName}" required />
-            </div>
-          </div>
-
-          <label class="check-row">
-            <input type="checkbox" id="include-unsub" />
-            <span>Add List-Unsubscribe header (use ON for newsletters; OFF recommended for direct 1-to-1 client emails)</span>
-          </label>
-
+        <div class="row">
           <div class="field">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;gap:8px;flex-wrap:wrap;">
-              <label for="mail-body" style="margin-bottom:0;">Message Body (Text, HTML, or Paste Image)</label>
-              <button type="button" id="preview-btn" class="btn-out" style="padding:3px 9px;font-size:11.5px;">
-                <i class="fa-regular fa-eye"></i> Preview #1
-              </button>
-            </div>
-            <textarea id="mail-body" placeholder="{Hi|Hello} {FirstName},&#10;&#10;Write your message here...&#10;Tags: {FirstName}, {LastName}, {Name}, {Email}, {Domain}, {Company}&#10;Spintax: {Hi|Hello|Hey}"></textarea>
+            <label for="sender-name">Sender Name</label>
+            <input type="text" id="sender-name" placeholder="E.g., John Doe" required />
+          </div>
+          <div class="field">
+            <label for="gmail-user">Your Gmail</label>
+            <input type="email" id="gmail-user" placeholder="you@gmail.com" required />
+          </div>
+        </div>
 
-            <div id="img-preview-box" class="img-box hidden">
-              <div class="img-head">
-                <span id="img-meta"><i class="fa-regular fa-image"></i> Inline Image Ready</span>
-                <button type="button" id="rm-img-btn" class="btn btn-red btn-sm">Remove</button>
-              </div>
-              <img id="img-preview" src="" alt="Preview" />
+        <div class="row">
+          <div class="field">
+            <label for="app-pass">App Password</label>
+            <div class="pwd-box">
+              <input type="password" id="app-pass" placeholder="16-char app password" required />
+              <button type="button" id="app-eye" class="eye-btn"><i class="fa-regular fa-eye"></i></button>
             </div>
           </div>
-
-          <div id="preview-panel" class="preview-box hidden">
-            <div class="preview-subj" id="preview-subj"></div>
-            <div class="preview-body" id="preview-body"></div>
+          <div class="field">
+            <label for="mail-subject">Email Subject</label>
+            <input type="text" id="mail-subject" placeholder="Quick question for {FirstName}" required />
+            <div id="subj-note" class="subj-note hidden"></div>
           </div>
+        </div>
 
-          <div class="deliver-box">
-            <div class="deliver-head">
-              <span><i class="fa-solid fa-gauge-high"></i> Deliverability Check</span>
-              <span id="deliver-summary" style="color:#059669;">Looking clean</span>
+        <!-- Hidden fixed mode: always Pure Plain Text (Best Inbox) -->
+        <input type="hidden" id="send-mode" value="text" />
+
+        <div class="field field-last">
+          <div class="label-row">
+            <label for="mail-body">Message Body</label>
+            <span id="body-hint" class="hint" style="margin:0;">Spam words highlight in red</span>
+          </div>
+          <div class="hl-wrap">
+            <div id="hl-backdrop" class="hl-backdrop" aria-hidden="true"></div>
+            <textarea id="mail-body" placeholder="{Hi|Hello} {FirstName},&#10;&#10;Write your message here...&#10;Tags: {FirstName}, {Name}, {Email}, {Domain}, {Company}"></textarea>
+          </div>
+          <div id="spam-note" class="spam-note hidden"></div>
+
+          <div id="img-preview-box" class="img-box hidden">
+            <div class="img-head">
+              <span id="img-meta"><i class="fa-regular fa-image"></i> Inline Image Ready</span>
+              <button type="button" id="rm-img-btn" class="btn btn-red btn-sm">Remove</button>
             </div>
-            <ul id="deliver-tips" class="deliver-tips">
-              <li class="ok">• Enter a subject and message to inspect spam risk.</li>
-            </ul>
+            <img id="img-preview" src="" alt="Preview" />
           </div>
         </div>
       </div>
@@ -436,8 +449,8 @@
             <h3><i class="fa-solid fa-users"></i> Recipients</h3>
             <span id="rec-count" class="badge">0 valid</span>
           </div>
-          <p class="hint">Supports <code>email</code>, <code>Name &lt;email&gt;</code>, CSV (<code>Name,email</code>), or Excel paste.</p>
-          <div class="field" style="margin-bottom:8px;">
+          <p class="hint">Paste emails, <code>Name &lt;email&gt;</code>, CSV, or Excel copy</p>
+          <div class="field field-last">
             <textarea id="rec-input" placeholder="Rahul Sharma <rahul@example.com>&#10;anita@company.com, Anita Verma&#10;john@example.com"></textarea>
           </div>
           <div class="toolbar-inline">
@@ -449,31 +462,6 @@
               <i class="fa-regular fa-trash-can"></i> Clear
             </button>
             <span id="rec-skipped" class="hint" style="margin:0;"></span>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h3><i class="fa-solid fa-sliders"></i> Safe Sending Pacing</h3>
-            <span class="badge badge-warn">Best: 40–80/day</span>
-          </div>
-          <div class="row-3" style="margin-bottom:0;">
-            <div class="field">
-              <label for="batch-size">Batch Size</label>
-              <select id="batch-size">
-                <option value="1">1 / req (Slowest)</option>
-                <option value="3" selected>3 / req (Best)</option>
-                <option value="5">5 / req (Faster)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="delay-sec">Delay (sec)</label>
-              <input type="number" id="delay-sec" min="1" max="30" value="4" />
-            </div>
-            <div class="field">
-              <label for="batch-gap">Batch Gap (sec)</label>
-              <input type="number" id="batch-gap" min="0" max="60" value="3" />
-            </div>
           </div>
         </div>
 
@@ -520,6 +508,9 @@
   <script>
     (function () {
       const TOKEN_KEY = "smc_auth_token";
+      const FAST_BATCH_SIZE = 10;
+      const FAST_DELAY_SEC = 0.15;
+
       const gate = document.getElementById("gate");
       const appUi = document.getElementById("app-ui");
       const gateForm = document.getElementById("gate-form");
@@ -527,14 +518,8 @@
       const gateErr = document.getElementById("gate-err");
       const gateBtn = document.getElementById("gate-btn");
       const gateEye = document.getElementById("gate-eye");
-      const tsContainer = document.getElementById("ts-container");
       const logoutBtn = document.getElementById("logout-btn");
       const toastEl = document.getElementById("toast");
-
-      let turnstileEnabled = false;
-      let turnstileSiteKey = "";
-      let turnstileWidgetId = null;
-      let turnstileToken = "";
 
       let recipients = [];
       let failedList = [];
@@ -548,69 +533,25 @@
         toastEl.textContent = msg;
         toastEl.className = "toast " + (kind || "");
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 4200);
+        toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 3800);
       }
 
-      function getToken() {
-        return sessionStorage.getItem(TOKEN_KEY) || "";
-      }
-
+      function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ""; }
       function authHeaders() {
         const h = { "Content-Type": "application/json" };
         const t = getToken();
         if (t) h["Authorization"] = "Bearer " + t;
         return h;
       }
-
-      function openConsole() {
-        gate.classList.add("hidden");
-        appUi.classList.remove("hidden");
-      }
-
+      function openConsole() { gate.classList.add("hidden"); appUi.classList.remove("hidden"); updateHighlights(); }
       function openGate(msg) {
         appUi.classList.add("hidden");
         gate.classList.remove("hidden");
-        if (msg) {
-          gateErr.textContent = msg;
-          gateErr.classList.remove("hidden");
-        }
-        if (turnstileEnabled && window.turnstile && turnstileWidgetId !== null) {
-          window.turnstile.reset(turnstileWidgetId);
-          turnstileToken = "";
-        }
-      }
-
-      async function initTurnstile() {
-        try {
-          const res = await fetch("/api/config", { cache: "no-store" });
-          if (!res.ok) return;
-          const cfg = await res.json();
-          if (cfg && cfg.turnstileEnabled && cfg.turnstileSiteKey) {
-            turnstileEnabled = true;
-            turnstileSiteKey = cfg.turnstileSiteKey;
-            tsContainer.classList.remove("hidden");
-            const s = document.createElement("script");
-            s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-            s.async = true;
-            s.defer = true;
-            s.onload = () => {
-              if (window.turnstile) {
-                turnstileWidgetId = window.turnstile.render(tsContainer, {
-                  sitekey: turnstileSiteKey,
-                  callback: (tok) => { turnstileToken = tok; },
-                  "expired-callback": () => { turnstileToken = ""; },
-                  "error-callback": () => { turnstileToken = ""; },
-                });
-              }
-            };
-            document.head.appendChild(s);
-          }
-        } catch (_) {}
+        if (msg) { gateErr.textContent = msg; gateErr.classList.remove("hidden"); }
       }
 
       if (getToken()) openConsole();
       else openGate();
-      initTurnstile();
 
       gateEye.addEventListener("click", () => {
         const isP = gatePwd.type === "password";
@@ -622,18 +563,13 @@
         e.preventDefault();
         const pw = gatePwd.value.trim();
         if (!pw) return;
-        if (turnstileEnabled && !turnstileToken) {
-          gateErr.textContent = "Please complete the security check first.";
-          gateErr.classList.remove("hidden");
-          return;
-        }
         gateBtn.disabled = true;
         gateErr.classList.add("hidden");
         try {
           const res = await fetch("/api/auth", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ password: pw, turnstileToken }),
+            body: JSON.stringify({ password: pw }),
           });
           const out = await res.json().catch(() => ({}));
           if (res.ok && out && out.success && out.token) {
@@ -645,10 +581,6 @@
             gateErr.classList.remove("hidden");
             gatePwd.value = "";
             gatePwd.focus();
-            if (turnstileEnabled && window.turnstile && turnstileWidgetId !== null) {
-              window.turnstile.reset(turnstileWidgetId);
-              turnstileToken = "";
-            }
           }
         } catch (err) {
           gateErr.textContent = "Connection error: " + (err && err.message ? err.message : "Failed");
@@ -681,10 +613,161 @@
       const senderNameEl = document.getElementById("sender-name");
       const gmailUserEl = document.getElementById("gmail-user");
       const mailSubject = document.getElementById("mail-subject");
-      const sendModeEl = document.getElementById("send-mode");
-      const includeUnsubEl = document.getElementById("include-unsub");
+      const subjNote = document.getElementById("subj-note");
       const mailBody = document.getElementById("mail-body");
+      const hlBackdrop = document.getElementById("hl-backdrop");
+      const spamBadge = document.getElementById("spam-badge");
+      const spamNote = document.getElementById("spam-note");
 
+      // Spam phrases & words sorted longest-first so full phrases highlight cleanly in red
+      const SPAM_PATTERNS = [
+        "not showing on the first page",
+        "not showing on the 1st page",
+        "showing on the first page",
+        "showing on the 1st page",
+        "website has a nice design",
+        "site has a nice design",
+        "send you the reports",
+        "send you the report",
+        "top of google",
+        "google ranking",
+        "work from home",
+        "generate leads",
+        "unsubscribe here",
+        "limited time",
+        "wire transfer",
+        "double your",
+        "congratulations",
+        "cash bonus",
+        "dear friend",
+        "click here",
+        "earn money",
+        "make money",
+        "free audit",
+        "seo audit",
+        "first page",
+        "guaranteed",
+        "risk-free",
+        "1st page",
+        "act now",
+        "buy now",
+        "no risk",
+        "rank #1",
+        "ranking",
+        "backlinks",
+        "reports",
+        "winner",
+        "urgent",
+        "prize",
+        "100%",
+        "audit",
+        "offer",
+        "bonus",
+        "free",
+        "seo",
+        "buy",
+        "win"
+      ];
+
+      function escapeRegex(s) {
+        return s.replace(/[.*+?^{}()|[\]\\$]/g, "\\$&");
+      }
+
+      const SPAM_REGEX = new RegExp(
+        "(?<![a-zA-Z0-9])(" + SPAM_PATTERNS.map(escapeRegex).join("|") + ")(?![a-zA-Z0-9])",
+        "gi"
+      );
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function findSpamMatches(text) {
+        const found = [];
+        const seen = new Set();
+        const re = new RegExp(SPAM_REGEX.source, "gi");
+        let m;
+        while ((m = re.exec(text || "")) !== null) {
+          const key = m[1].toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            found.push(m[1]);
+          }
+        }
+        return found;
+      }
+
+      function highlightBodyText(raw) {
+        const text = String(raw || "");
+        if (!text) return "";
+        const re = new RegExp(SPAM_REGEX.source, "gi");
+        let out = "";
+        let last = 0;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          out += escapeHtml(text.slice(last, m.index));
+          out += "<mark>" + escapeHtml(m[0]) + "</mark>";
+          last = m.index + m[0].length;
+        }
+        out += escapeHtml(text.slice(last));
+        if (text.endsWith("\n")) out += " ";
+        return out;
+      }
+
+      function syncScroll() {
+        hlBackdrop.scrollTop = mailBody.scrollTop;
+        hlBackdrop.scrollLeft = mailBody.scrollLeft;
+      }
+
+      function updateHighlights() {
+        const body = mailBody.value;
+        const subj = mailSubject.value.trim();
+
+        hlBackdrop.innerHTML = highlightBodyText(body);
+        syncScroll();
+
+        const bodyHits = findSpamMatches(body);
+        const subjHits = findSpamMatches(subj);
+        const allHits = Array.from(new Set([...subjHits, ...bodyHits].map((w) => w.toLowerCase())));
+
+        if (subjHits.length > 0 || (subj && subj.split(/\s+/).length < 2)) {
+          mailSubject.classList.add("input-warn");
+          const reasons = [];
+          if (subjHits.length > 0) reasons.push("Spam word: " + subjHits.join(", "));
+          if (subj && subj.split(/\s+/).length < 2) reasons.push("Use 2–6 words instead of 1 word");
+          subjNote.textContent = reasons.join(" • ");
+          subjNote.classList.remove("hidden");
+        } else {
+          mailSubject.classList.remove("input-warn");
+          subjNote.classList.add("hidden");
+        }
+
+        if (bodyHits.length > 0) {
+          spamNote.textContent = "Red words to change: " + bodyHits.join(", ");
+          spamNote.classList.remove("hidden");
+        } else {
+          spamNote.classList.add("hidden");
+        }
+
+        if (allHits.length > 0) {
+          spamBadge.textContent = allHits.length + " spam word" + (allHits.length > 1 ? "s" : "");
+          spamBadge.className = "badge badge-bad";
+        } else {
+          spamBadge.textContent = "Clean";
+          spamBadge.className = "badge badge-ok";
+        }
+      }
+
+      mailBody.addEventListener("input", updateHighlights);
+      mailBody.addEventListener("scroll", syncScroll);
+      mailSubject.addEventListener("input", updateHighlights);
+
+      // Image paste compression
       const imgBox = document.getElementById("img-preview-box");
       const imgMeta = document.getElementById("img-meta");
       const imgPrev = document.getElementById("img-preview");
@@ -700,7 +783,6 @@
           imgPrev.src = "";
           imgBox.classList.add("hidden");
         }
-        updateDeliverability();
       }
 
       rmImgBtn.addEventListener("click", () => setImg(""));
@@ -716,10 +798,7 @@
               const maxW = 1000;
               let w = img.width;
               let h = img.height;
-              if (w > maxW) {
-                h = Math.round((h * maxW) / w);
-                w = maxW;
-              }
+              if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
               const canvas = document.createElement("canvas");
               canvas.width = w;
               canvas.height = h;
@@ -730,7 +809,7 @@
               const usePng = file.type === "image/png" && file.size < 450 * 1024;
               const out = usePng ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.82);
               const approxKB = Math.round((out.length * 0.75) / 1024);
-              if (approxKB > 2400) reject(new Error("Image is still over 2.4MB after compression."));
+              if (approxKB > 2400) reject(new Error("Image is still over 2.4MB."));
               else resolve({ dataUrl: out, label: "Inline Image Ready (~" + approxKB + " KB)" });
             };
             img.src = ev.target.result;
@@ -750,7 +829,7 @@
             try {
               const res = await compressImageFile(f);
               setImg(res.dataUrl, res.label);
-              toast("Image compressed & attached safely.", "ok");
+              toast("Image attached.", "ok");
             } catch (err) {
               toast(err.message || "Image error", "err");
             }
@@ -759,6 +838,7 @@
         }
       });
 
+      // Recipients parser
       const recInput = document.getElementById("rec-input");
       const recCount = document.getElementById("rec-count");
       const recSkipped = document.getElementById("rec-skipped");
@@ -801,10 +881,7 @@
           if (!parsed) continue;
           const items = Array.isArray(parsed) ? parsed : [parsed];
           for (const item of items) {
-            if (!item || item.invalid) {
-              skipped++;
-              continue;
-            }
+            if (!item || item.invalid) { skipped++; continue; }
             if (!seen.has(item.email)) {
               seen.add(item.email);
               out.push({ email: item.email, name: item.name || "" });
@@ -814,7 +891,6 @@
         recipients = out;
         recCount.textContent = out.length + " valid";
         recSkipped.textContent = skipped > 0 ? skipped + " skipped" : "";
-        updateDeliverability();
       }
 
       recInput.addEventListener("input", refreshRecipients);
@@ -833,202 +909,7 @@
         e.target.value = "";
       });
 
-      const SPAM_WORDS = [
-        "free", "100%", "act now", "urgent", "guaranteed", "winner", "prize",
-        "click here", "buy now", "limited time", "earn money", "make money",
-        "no risk", "risk-free", "congratulations", "cash bonus", "dear friend",
-        "unsubscribe here", "double your", "work from home", "wire transfer",
-        "not showing on the first page", "first page", "send you the reports",
-        "website has a nice design", "free audit", "seo audit", "rank #1",
-        "google ranking", "generate leads"
-      ];
-
-      function updateDeliverability() {
-        const subj = mailSubject.value.trim();
-        const body = mailBody.value.trim();
-        const combined = (subj + " " + body).toLowerCase();
-        const tips = [];
-        let score = 100;
-
-        const hits = SPAM_WORDS.filter((w) => combined.includes(w));
-        if (hits.length) {
-          score -= Math.min(45, hits.length * 12);
-          tips.push({ cls: "warn", txt: "Spam-trigger phrase(s): " + hits.slice(0, 4).join(", ") });
-        }
-        if (subj && subj.split(/\s+/).length < 2) {
-          score -= 18;
-          tips.push({ cls: "warn", txt: "Single-word subject ('" + subj + "') looks suspicious — use 3–6 natural words." });
-        }
-        if (subj && subj.length > 6 && subj === subj.toUpperCase()) {
-          score -= 15;
-          tips.push({ cls: "warn", txt: "Subject is ALL CAPS — use normal sentence case." });
-        }
-        if ((subj.match(/[!$?]{2,}/g) || []).length > 0) {
-          score -= 10;
-          tips.push({ cls: "warn", txt: "Avoid repeated punctuation (!!, $$, ??) in subject." });
-        }
-        const links = (body.match(/https?:\/\/[^\s"'<>]+/gi) || []).length;
-        if (links > 3) {
-          score -= 15;
-          tips.push({ cls: "warn", txt: links + " links found — keep under 2–3 for primary inbox." });
-        }
-        if (pastedImg && body.length < 80) {
-          score -= 20;
-          tips.push({ cls: "warn", txt: "Image-heavy email with very short text triggers spam filters." });
-        }
-        if (body && !/\{(FirstName|Name|Company|Domain)/i.test(subj + body)) {
-          score -= 8;
-          tips.push({ cls: "warn", txt: "Add {FirstName} or {Company} to personalize every email." });
-        }
-        if (recipients.length > 100) {
-          score -= 12;
-          tips.push({ cls: "warn", txt: recipients.length + " recipients: stay under 50–80/day per Gmail for safety." });
-        }
-        if (sendModeEl.value === "text") {
-          tips.push({ cls: "ok", txt: "Pure Plain Text mode enabled (highest Primary Inbox odds)." });
-        }
-        if (!includeUnsubEl.checked) {
-          tips.push({ cls: "ok", txt: "List-Unsubscribe OFF (avoids Promotions tab for 1-to-1 emails)." });
-        }
-        if (tips.every((t) => t.cls === "ok") && subj && body) {
-          tips.unshift({ cls: "ok", txt: "Clean structure! No common spam triggers detected." });
-        }
-
-        score = Math.max(0, Math.min(100, score));
-        const badge = document.getElementById("score-badge");
-        const sum = document.getElementById("deliver-summary");
-        const ul = document.getElementById("deliver-tips");
-        badge.textContent = "Inbox Score: " + score + "/100";
-        if (score >= 85) {
-          badge.className = "badge badge-ok";
-          sum.textContent = "Great";
-          sum.style.color = "#059669";
-        } else if (score >= 65) {
-          badge.className = "badge badge-warn";
-          sum.textContent = "Needs polish";
-          sum.style.color = "#b45309";
-        } else {
-          badge.className = "badge badge-bad";
-          sum.textContent = "High spam risk";
-          sum.style.color = "#b91c1c";
-        }
-        ul.innerHTML = "";
-        tips.forEach((t) => {
-          const li = document.createElement("li");
-          li.className = t.cls;
-          li.textContent = "• " + t.txt;
-          ul.appendChild(li);
-        });
-      }
-
-      [mailSubject, mailBody, sendModeEl, includeUnsubEl].forEach((el) => {
-        el.addEventListener("input", updateDeliverability);
-        el.addEventListener("change", updateDeliverability);
-      });
-
-      function renderClientPreview(template, rec) {
-        const domain = rec.email.split("@")[1] || "example.com";
-        const rawName = rec.name || rec.email.split("@")[0].replace(/[0-9_.\-+]+/g, " ").trim();
-        const words = rawName.split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
-        const full = words.join(" ") || "Rahul Sharma";
-        const first = words[0] || "Rahul";
-        const last = words.length > 1 ? words[words.length - 1] : "";
-        const comp = domain.split(".")[0] || "Example";
-        const company = comp[0].toUpperCase() + comp.slice(1);
-        let out = String(template || "")
-          .replace(/\{\{?\s*(FirstName|First_Name|fname)\s*\}?\}/gi, first)
-          .replace(/\{\{?\s*(LastName|Last_Name|lname)\s*\}?\}/gi, last)
-          .replace(/\{\{?\s*(FullName|Full_Name|Name)\s*\}?\}/gi, full)
-          .replace(/\{\{?\s*Email\s*\}?\}/gi, rec.email)
-          .replace(/\{\{?\s*Domain\s*\}?\}/gi, domain)
-          .replace(/\{\{?\s*Company\s*\}?\}/gi, company);
-        out = out.replace(/\{([^{}]*\|[^{}]*)\}/g, (_, grp) => grp.split("|")[0]);
-        return out;
-      }
-
-      const previewBtn = document.getElementById("preview-btn");
-      const previewPanel = document.getElementById("preview-panel");
-      const previewSubj = document.getElementById("preview-subj");
-      const previewBody = document.getElementById("preview-body");
-      previewBtn.addEventListener("click", () => {
-        refreshRecipients();
-        const sample = recipients[0] || { email: "rahul@acme.com", name: "Rahul Sharma" };
-        previewSubj.textContent = "Subject: " + renderClientPreview(mailSubject.value || "(No subject)", sample);
-        previewBody.textContent = renderClientPreview(mailBody.value || "(Empty message)", sample);
-        previewPanel.classList.toggle("hidden");
-      });
-
-      const verifyBtn = document.getElementById("verify-smtp-btn");
-      verifyBtn.addEventListener("click", async () => {
-        const email = gmailUserEl.value.trim();
-        const appPassword = appPass.value.trim();
-        if (!email || !appPassword) {
-          toast("Enter your Gmail and 16-char App Password first.", "warn");
-          return;
-        }
-        verifyBtn.disabled = true;
-        try {
-          const res = await fetch("/api/verify", {
-            method: "POST",
-            headers: authHeaders(),
-            body: JSON.stringify({ email, appPassword }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.status === 401 && (data.message || "").toLowerCase().includes("session expired")) {
-            openGate("Session expired. Please log in again.");
-            return;
-          }
-          if (res.ok && data.success) toast("Gmail SMTP login verified!", "ok");
-          else toast(data.message || "SMTP verification failed", "err");
-        } catch (err) {
-          toast("Connection error: " + err.message, "err");
-        } finally {
-          verifyBtn.disabled = false;
-        }
-      });
-
-      const sendTestBtn = document.getElementById("send-test-btn");
-      sendTestBtn.addEventListener("click", async () => {
-        const senderName = senderNameEl.value.trim();
-        const email = gmailUserEl.value.trim();
-        const appPassword = appPass.value.trim();
-        const subject = mailSubject.value.trim();
-        const messageBody = mailBody.value.trim();
-        if (!senderName || !email || !appPassword || !subject || (!messageBody && !pastedImg)) {
-          toast("Fill sender, Gmail, App Password, subject & message first.", "warn");
-          return;
-        }
-        sendTestBtn.disabled = true;
-        try {
-          const res = await fetch("/api/send", {
-            method: "POST",
-            headers: authHeaders(),
-            body: JSON.stringify({
-              senderName,
-              email,
-              appPassword,
-              subject: "[TEST] " + subject,
-              messageBody,
-              pastedImage: pastedImg,
-              sendMode: sendModeEl.value,
-              includeUnsubscribe: includeUnsubEl.checked,
-              recipients: [{ email, name: senderName }],
-            }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.status === 401 && (data.message || "").toLowerCase().includes("session expired")) {
-            openGate("Session expired. Please log in again.");
-            return;
-          }
-          if (res.ok && data.success && data.sent > 0) toast("Test sent to " + email + " — check Primary vs Spam!", "ok");
-          else toast((data.results && data.results[0] && data.results[0].error) || data.message || "Test send failed", "err");
-        } catch (err) {
-          toast("Test failed: " + err.message, "err");
-        } finally {
-          sendTestBtn.disabled = false;
-        }
-      });
-
+      // Fast streaming sender (always hidden Pure Plain Text mode)
       const sendBtn = document.getElementById("send-btn");
       const stopBtn = document.getElementById("stop-btn");
       const stTotal = document.getElementById("st-total");
@@ -1066,16 +947,6 @@
         logBox.prepend(row);
       }
 
-      function sleepAbortable(ms) {
-        return new Promise((resolve) => {
-          if (ms <= 0 || stopRequested) { resolve(); return; }
-          const t = setTimeout(resolve, ms);
-          if (activeController) {
-            activeController.signal.addEventListener("abort", () => { clearTimeout(t); resolve(); }, { once: true });
-          }
-        });
-      }
-
       async function runCampaign(targetList) {
         if (sending) return;
         const senderName = senderNameEl.value.trim();
@@ -1092,10 +963,6 @@
           toast("Please add at least one valid recipient.", "warn");
           return;
         }
-
-        const batchSize = Math.max(1, Math.min(5, Number(document.getElementById("batch-size").value || 3)));
-        const delaySec = Math.max(1, Math.min(30, Number(document.getElementById("delay-sec").value || 4)));
-        const batchGapSec = Math.max(0, Math.min(60, Number(document.getElementById("batch-gap").value || 3)));
 
         sending = true;
         stopRequested = false;
@@ -1117,11 +984,11 @@
         stFailed.textContent = "0";
         stRem.textContent = String(total);
         progBar.style.width = "0%";
-        statusTxt.textContent = "Starting safe batch send...";
+        statusTxt.textContent = "Sending...";
 
-        for (let i = 0; i < total; i += batchSize) {
+        for (let i = 0; i < total; i += FAST_BATCH_SIZE) {
           if (stopRequested || rateLimited) break;
-          const chunk = targetList.slice(i, i + batchSize);
+          const chunk = targetList.slice(i, i + FAST_BATCH_SIZE);
           activeController = new AbortController();
           statusTxt.textContent = "Sending " + (i + 1) + "–" + Math.min(i + chunk.length, total) + " of " + total + "...";
 
@@ -1137,9 +1004,9 @@
                 subject,
                 messageBody,
                 pastedImage: pastedImg,
-                sendMode: sendModeEl.value,
-                includeUnsubscribe: includeUnsubEl.checked,
-                delaySeconds: Math.min(delaySec, 4),
+                sendMode: "text",
+                includeUnsubscribe: false,
+                delaySeconds: FAST_DELAY_SEC,
                 recipients: chunk,
               }),
             });
@@ -1201,7 +1068,7 @@
                   addLog(ev.email, ev.status, ev.error);
                   if (ev.rateLimited) {
                     rateLimited = true;
-                    toast("Gmail rate limit detected — auto-paused to protect your account!", "warn");
+                    toast("Gmail rate limit hit — auto-paused.", "warn");
                   }
                 }
                 stSent.textContent = String(sent);
@@ -1212,7 +1079,7 @@
             }
           } catch (err) {
             if (err && err.name === "AbortError") {
-              statusTxt.textContent = "Stopped by user";
+              statusTxt.textContent = "Stopped";
               break;
             }
             toast("Batch error: " + (err.message || "Network error"), "err");
@@ -1227,12 +1094,6 @@
           stFailed.textContent = String(failed);
           stRem.textContent = String(Math.max(0, total - sent - failed));
           progBar.style.width = Math.round(((sent + failed) / total) * 100) + "%";
-
-          if (!stopRequested && !rateLimited && i + batchSize < total) {
-            const jitter = batchGapSec * 1000 * (0.85 + Math.random() * 0.3);
-            statusTxt.textContent = "Waiting " + Math.round(jitter / 1000) + "s before next batch...";
-            await sleepAbortable(jitter);
-          }
         }
 
         sending = false;
@@ -1241,12 +1102,12 @@
         activeController = null;
 
         if (rateLimited) {
-          runBadge.textContent = "Paused (Limit)";
-          runBadge.className = "badge badge-warn";
-          statusTxt.textContent = "Paused due to Gmail rate limit. Sent: " + sent + ", Failed: " + failed;
+          runBadge.textContent = "Paused";
+          runBadge.className = "badge badge-bad";
+          statusTxt.textContent = "Paused (Gmail limit). Sent: " + sent + ", Failed: " + failed;
         } else if (stopRequested) {
           runBadge.textContent = "Stopped";
-          runBadge.className = "badge badge-warn";
+          runBadge.className = "badge badge-bad";
           statusTxt.textContent = "Stopped! Sent: " + sent + ", Failed: " + failed;
         } else {
           runBadge.textContent = "Done";
@@ -1270,7 +1131,7 @@
         stopRequested = true;
         if (activeController) activeController.abort();
         fetch("/api/stop", { method: "POST", headers: authHeaders() }).catch(() => {});
-        toast("Stopping immediately...", "warn");
+        toast("Stopping...", "warn");
       });
 
       retryFailedBtn.addEventListener("click", () => {
@@ -1285,11 +1146,11 @@
           await navigator.clipboard.writeText(text);
           toast("Copied " + failedList.length + " failed recipient(s).", "ok");
         } catch (_) {
-          toast("Copy failed — select from log manually.", "warn");
+          toast("Copy failed.", "warn");
         }
       });
 
-      updateDeliverability();
+      updateHighlights();
     })();
   </script>
 </body>
