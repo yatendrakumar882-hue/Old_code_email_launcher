@@ -221,14 +221,24 @@
       min-height: 220px;
       resize: vertical;
       background: transparent;
-      color: transparent;
+      color: #0f172a;
       caret-color: #0f172a;
       outline: none;
       box-shadow: none;
+      overflow-y: auto;
     }
-    #mail-body::selection {
+    .hl-wrap.hl-ready #mail-body {
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+    .hl-wrap.hl-ready #mail-body::selection {
       background: rgba(37, 99, 235, 0.22);
       color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+    .hl-wrap.hl-ready #mail-body::placeholder {
+      color: #94a3b8;
+      -webkit-text-fill-color: #94a3b8;
     }
     #mail-body::placeholder { color: #94a3b8; }
 
@@ -543,15 +553,17 @@
         if (t) h["Authorization"] = "Bearer " + t;
         return h;
       }
-      function openConsole() { gate.classList.add("hidden"); appUi.classList.remove("hidden"); updateHighlights(); }
+      function openConsole() {
+        gate.classList.add("hidden");
+        appUi.classList.remove("hidden");
+        refreshRecipients();
+        updateHighlights();
+      }
       function openGate(msg) {
         appUi.classList.add("hidden");
         gate.classList.remove("hidden");
         if (msg) { gateErr.textContent = msg; gateErr.classList.remove("hidden"); }
       }
-
-      if (getToken()) openConsole();
-      else openGate();
 
       gateEye.addEventListener("click", () => {
         const isP = gatePwd.type === "password";
@@ -616,6 +628,7 @@
       const subjNote = document.getElementById("subj-note");
       const mailBody = document.getElementById("mail-body");
       const hlBackdrop = document.getElementById("hl-backdrop");
+      const hlWrap = mailBody.parentElement;
       const spamBadge = document.getElementById("spam-badge");
       const spamNote = document.getElementById("spam-note");
 
@@ -720,6 +733,7 @@
       }
 
       function syncScroll() {
+        hlBackdrop.style.width = mailBody.clientWidth + "px";
         hlBackdrop.scrollTop = mailBody.scrollTop;
         hlBackdrop.scrollLeft = mailBody.scrollLeft;
       }
@@ -729,6 +743,7 @@
         const subj = mailSubject.value.trim();
 
         hlBackdrop.innerHTML = highlightBodyText(body);
+        if (hlWrap) hlWrap.classList.add("hl-ready");
         syncScroll();
 
         const bodyHits = findSpamMatches(body);
@@ -764,8 +779,14 @@
       }
 
       mailBody.addEventListener("input", updateHighlights);
+      mailBody.addEventListener("change", updateHighlights);
+      mailBody.addEventListener("keyup", updateHighlights);
       mailBody.addEventListener("scroll", syncScroll);
       mailSubject.addEventListener("input", updateHighlights);
+      window.addEventListener("resize", syncScroll);
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(syncScroll).observe(mailBody);
+      }
 
       // Image paste compression
       const imgBox = document.getElementById("img-preview-box");
@@ -820,9 +841,11 @@
 
       mailBody.addEventListener("paste", async (e) => {
         const items = e.clipboardData ? e.clipboardData.items : null;
-        if (!items) return;
+        if (!items) { setTimeout(updateHighlights, 0); return; }
+        let handledImage = false;
         for (let i = 0; i < items.length; i++) {
           if (items[i].type && items[i].type.indexOf("image/") === 0) {
+            handledImage = true;
             e.preventDefault();
             const f = items[i].getAsFile();
             if (!f) return;
@@ -836,6 +859,7 @@
             break;
           }
         }
+        if (!handledImage) setTimeout(updateHighlights, 0);
       });
 
       // Recipients parser
@@ -1150,7 +1174,12 @@
         }
       });
 
-      updateHighlights();
+      // Run initial auth check ONLY after all DOM refs, helpers, and listeners are initialized
+      if (getToken()) openConsole();
+      else {
+        openGate();
+        updateHighlights();
+      }
     })();
   </script>
 </body>
