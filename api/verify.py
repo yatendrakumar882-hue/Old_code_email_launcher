@@ -9,12 +9,8 @@ import ssl
 import sys
 import time
 import uuid
-from email import encoders
 from email.header import Header
-from email.mime.base import MIMEBase
-from email.mime.image import MIMEImage
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+from email.message import EmailMessage
 from flask import Flask, jsonify, request
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -91,22 +87,30 @@ def parse_recipient(raw):
             raw_email = text
 
     clean_email = clean_header(raw_email, 254).lower()
-    raw_name = clean_header(raw_name, 120)
+    supplied_name = clean_header(raw_name, 120)
 
-    if not raw_name and "@" in clean_email:
+    # Keep headerName strictly to REAL names supplied by the user.
+    # Never inject a guessed name like "Riyabsr <riyabsr882@gmail.com>" in To: header!
+    supplied_words = [w for w in re.split(r"\s+", supplied_name) if w]
+    header_name = " ".join(w[:1].upper() + w[1:].lower() for w in supplied_words) if supplied_words else ""
+
+    # Fallback name ONLY for {FirstName} merge tag inside message body if needed
+    tag_source = supplied_name
+    if not tag_source and "@" in clean_email:
         local = clean_email.split("@", 1)[0]
-        raw_name = re.sub(r"[0-9_.\-+]+", " ", local).strip()
+        tag_source = re.sub(r"[0-9_.\-+]+", " ", local).strip()
 
-    words = [w for w in re.split(r"\s+", raw_name) if w]
-    formatted_name = " ".join(w[:1].upper() + w[1:].lower() for w in words)
-    first_name = words[0][:1].upper() + words[0][1:].lower() if words else ""
-    last_name = words[-1][:1].upper() + words[-1][1:].lower() if len(words) > 1 else ""
+    tag_words = [w for w in re.split(r"\s+", tag_source) if w]
+    formatted_name = header_name or " ".join(w[:1].upper() + w[1:].lower() for w in tag_words)
+    first_name = tag_words[0][:1].upper() + tag_words[0][1:].lower() if tag_words else ""
+    last_name = tag_words[-1][:1].upper() + tag_words[-1][1:].lower() if len(tag_words) > 1 else ""
     domain = clean_email.split("@", 1)[1] if "@" in clean_email else ""
     company_raw = domain.split(".")[0] if domain else ""
     company = company_raw[:1].upper() + company_raw[1:] if company_raw else ""
 
     return {
         "email": clean_email,
+        "headerName": header_name,
         "name": formatted_name,
         "firstName": first_name,
         "lastName": last_name,
@@ -203,6 +207,17 @@ def decode_image(data_url):
     return {"subtype": ext, "bytes": raw}
 
 
+def choose_text_cte(text):
+    """Use 7bit for clean ASCII and quoted-printable for UTF-8/long lines — NEVER base64."""
+    try:
+        text.encode("ascii")
+        if all(len(line) <= 950 for line in text.splitlines()):
+            return "7bit"
+    except UnicodeEncodeError:
+        pass
+    return "quoted-printable"
+
+
 def make_message(
     sender_email,
     sender_name,
@@ -210,14 +225,22 @@ def make_message(
     subj,
     body,
     img_url=None,
-    send_mode="auto",
-    reply_to="",
+    send_mode="text",
     include_unsubscribe=False,
 ):
     sender_domain = sender_email.split("@", 1)[1] if "@" in sender_email else "gmail.com"
-    msg_id = email.utils.make_msgid(domain=sender_domain)
     img = decode_image(img_url)
     has_html_tags = bool(re.search(r"<(p|div|br|a|b|strong|i|em|u|ul|ol|li|table|tr|td|h[1-6]|span|img)\b", body or "", flags=re.IGNORECASE))
+
+    msg = EmailMessage()
+    msg["From"] = encode_addr(sender_name, sender_email)
+    msg["To"] = encode_addr(rec.get("headerName") or "", rec["email"])
+    msg["Subject"] = encode_subject(subj)
+    # Intentionally omit Message-ID and custom Date so smtp.gmail.com injects
+    # Google's own authentic @mail.gmail.com Message-ID and server Date.
+
+    if include_unsubscribe:
+        msg["List-Unsubscribe"] = f"<mailto:{sender_email}?subject=unsubscribe>"
 
     if send_mode == "text":
         use_html = False
@@ -235,11 +258,9 @@ def make_message(
         html_body = f'<div dir="ltr">{escaped}</div>'
 
     if img:
-        root = MIMEMultipart("related")
-        alt = MIMEMultipart("alternative")
-        root.attach(alt)
         cid = f"inline-{uuid.uuid4().hex[:12]}@{sender_domain}"
-        alt.attach(MIMEText(plain_body or "See attached image.", "plain", "utf-8"))
+        plain_text = plain_body or "See attached image."
+        msg.set_content(plain_text, charset="utf-8", cte=choose_text_cte(plain_text))
         sep = "<br><br>" if (plain_body or html_body) else ""
         base_html = html_body if use_html else f'<div dir="ltr">{html_lib.escape(plain_body).replace(chr(10), "<br>")}</div>'
         img_tag = f'{sep}<img src="cid:{cid}" alt="" style="max-width:100%;height:auto;display:block;border:0;" />'
@@ -249,40 +270,23 @@ def make_message(
             full_html = re.sub(r"</body>", img_tag + "</body>", base_html, count=1, flags=re.IGNORECASE)
         else:
             full_html = base_html + img_tag
-        alt.attach(MIMEText(full_html, "html", "utf-8"))
-
-        try:
-            img_part = MIMEImage(img["bytes"], _subtype=img["subtype"])
-        except Exception:
-            img_part = MIMEBase("image", img["subtype"])
-            img_part.set_payload(img["bytes"])
-            encoders.encode_base64(img_part)
+        msg.add_alternative(full_html, subtype="html", charset="utf-8", cte=choose_text_cte(full_html))
         ext_label = "jpg" if img["subtype"] == "jpeg" else img["subtype"]
-        img_part.add_header("Content-ID", f"<{cid}>")
-        img_part.add_header("Content-Disposition", "inline", filename=f"inline.{ext_label}")
-        root.attach(img_part)
+        msg.get_payload()[1].add_related(
+            img["bytes"],
+            maintype="image",
+            subtype=img["subtype"],
+            cid=f"<{cid}>",
+            filename=f"inline.{ext_label}",
+            disposition="inline",
+        )
     elif use_html:
-        root = MIMEMultipart("alternative")
-        root.attach(MIMEText(plain_body, "plain", "utf-8"))
-        root.attach(MIMEText(html_body, "html", "utf-8"))
+        msg.set_content(plain_body, charset="utf-8", cte=choose_text_cte(plain_body))
+        msg.add_alternative(html_body, subtype="html", charset="utf-8", cte=choose_text_cte(html_body))
     else:
-        root = MIMEText(plain_body, "plain", "utf-8")
+        msg.set_content(plain_body, charset="utf-8", cte=choose_text_cte(plain_body))
 
-    root["Subject"] = encode_subject(subj)
-    root["From"] = encode_addr(sender_name, sender_email)
-    root["To"] = encode_addr(rec.get("name") or "", rec["email"])
-    safe_reply_to = clean_header(reply_to, 254).lower()
-    if safe_reply_to and is_valid_email(safe_reply_to) and safe_reply_to != sender_email:
-        root["Reply-To"] = safe_reply_to
-    root["Date"] = email.utils.formatdate(localtime=True)
-    root["Message-ID"] = msg_id
-    root["MIME-Version"] = "1.0"
-
-    if include_unsubscribe:
-        unsub_addr = safe_reply_to if (safe_reply_to and is_valid_email(safe_reply_to)) else sender_email
-        root["List-Unsubscribe"] = f"<mailto:{unsub_addr}?subject=unsubscribe>"
-
-    return root
+    return msg
 
 
 def format_smtp_error(exc):
@@ -338,10 +342,9 @@ def prepare_send_context(data):
     subj = str(data.get("subject") or "")
     body = str(data.get("messageBody") or "")
     img_url = data.get("pastedImage")
-    send_mode = str(data.get("sendMode") or "auto").lower()
+    send_mode = str(data.get("sendMode") or "text").lower()
     if send_mode not in ("auto", "text", "html"):
-        send_mode = "auto"
-    reply_to = clean_header(data.get("replyTo"), 254).lower()
+        send_mode = "text"
     include_unsubscribe = bool(data.get("includeUnsubscribe", False))
 
     if not body.strip() and not img_url:
@@ -376,7 +379,6 @@ def prepare_send_context(data):
         "body": body,
         "img_url": img_url,
         "send_mode": send_mode,
-        "reply_to": reply_to,
         "include_unsubscribe": include_unsubscribe,
         "delay_sec": delay_sec,
         "recipients": recipients,
@@ -416,7 +418,6 @@ def iter_send_events(ctx):
                 body=body,
                 img_url=ctx["img_url"],
                 send_mode=ctx["send_mode"],
-                reply_to=ctx["reply_to"],
                 include_unsubscribe=ctx["include_unsubscribe"],
             )
 
@@ -424,7 +425,7 @@ def iter_send_events(ctx):
             status = "failed"
             for attempt in range(2):
                 try:
-                    conn.sendmail(ctx["user"], [rec["email"]], msg.as_string())
+                    conn.send_message(msg, from_addr=ctx["user"], to_addrs=[rec["email"]])
                     status = "sent"
                     sent_count += 1
                     break
