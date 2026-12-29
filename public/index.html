@@ -374,8 +374,12 @@
               </div>
             </div>
             <div class="field">
-              <label for="reply-to">Reply-To (Optional)</label>
-              <input type="email" id="reply-to" placeholder="Same as Gmail if blank" />
+              <label for="send-mode">Send Format</label>
+              <select id="send-mode">
+                <option value="text" selected>Pure Plain Text (Best Inbox)</option>
+                <option value="auto">Clean Gmail HTML</option>
+                <option value="html">Custom HTML</option>
+              </select>
             </div>
           </div>
 
@@ -383,14 +387,6 @@
             <div class="field">
               <label for="mail-subject">Email Subject</label>
               <input type="text" id="mail-subject" placeholder="Quick question for {FirstName}" required />
-            </div>
-            <div class="field" style="max-width: 230px;">
-              <label for="send-mode">Send Format</label>
-              <select id="send-mode">
-                <option value="text">Pure Plain Text (Best Inbox)</option>
-                <option value="auto" selected>Clean Gmail HTML</option>
-                <option value="html">Custom HTML</option>
-              </select>
             </div>
           </div>
 
@@ -684,7 +680,6 @@
 
       const senderNameEl = document.getElementById("sender-name");
       const gmailUserEl = document.getElementById("gmail-user");
-      const replyToEl = document.getElementById("reply-to");
       const mailSubject = document.getElementById("mail-subject");
       const sendModeEl = document.getElementById("send-mode");
       const includeUnsubEl = document.getElementById("include-unsub");
@@ -842,7 +837,10 @@
         "free", "100%", "act now", "urgent", "guaranteed", "winner", "prize",
         "click here", "buy now", "limited time", "earn money", "make money",
         "no risk", "risk-free", "congratulations", "cash bonus", "dear friend",
-        "unsubscribe here", "double your", "work from home", "wire transfer"
+        "unsubscribe here", "double your", "work from home", "wire transfer",
+        "not showing on the first page", "first page", "send you the reports",
+        "website has a nice design", "free audit", "seo audit", "rank #1",
+        "google ranking", "generate leads"
       ];
 
       function updateDeliverability() {
@@ -854,8 +852,12 @@
 
         const hits = SPAM_WORDS.filter((w) => combined.includes(w));
         if (hits.length) {
-          score -= Math.min(35, hits.length * 10);
+          score -= Math.min(45, hits.length * 12);
           tips.push({ cls: "warn", txt: "Spam-trigger phrase(s): " + hits.slice(0, 4).join(", ") });
+        }
+        if (subj && subj.split(/\s+/).length < 2) {
+          score -= 18;
+          tips.push({ cls: "warn", txt: "Single-word subject ('" + subj + "') looks suspicious — use 3–6 natural words." });
         }
         if (subj && subj.length > 6 && subj === subj.toUpperCase()) {
           score -= 15;
@@ -1005,7 +1007,6 @@
               senderName,
               email,
               appPassword,
-              replyTo: replyToEl.value.trim(),
               subject: "[TEST] " + subject,
               messageBody,
               pastedImage: pastedImg,
@@ -1080,7 +1081,6 @@
         const senderName = senderNameEl.value.trim();
         const email = gmailUserEl.value.trim();
         const appPassword = appPass.value.trim();
-        const replyTo = replyToEl.value.trim();
         const subject = mailSubject.value.trim();
         const messageBody = mailBody.value.trim();
 
@@ -1134,7 +1134,6 @@
                 senderName,
                 email,
                 appPassword,
-                replyTo,
                 subject,
                 messageBody,
                 pastedImage: pastedImg,
